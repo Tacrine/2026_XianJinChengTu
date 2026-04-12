@@ -13,18 +13,9 @@ int logic::run()
         qDebug() << "用户取消选择文件路径";
         return -1;
     }
-/*
-    // 初始化vSDK
-    QString exepath = QApplication::applicationDirPath();
-    // 将字符串转换为const char*类型传递给vSDK初始化接口
-    if (vSDK.vSDK_Init(exepath.toStdString().c_str()) != 1)
-    {
-        qDebug() << "vSDK初始化失败";
-        return -1;  
-    }
-*/
+
     int layerCount = -1;    // 记录层的个数
-    if(tools::tools_GetBoardLayerCount(BOARD_PTR, JOB_PTR, PCB_PTR, layerCount) != 1) // 初始化vSDK并获取当前Board指针,Job指针,Pcb指针和层的个数
+    if(tools::GetBoardLayerCount(BOARD_PTR, JOB_PTR, PCB_PTR, layerCount) != 1) // 初始化vSDK并获取当前Board指针,Job指针,Pcb指针和层的个数
     {
         qDebug() << "获取Board层个数失败";
         return -1;
