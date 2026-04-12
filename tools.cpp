@@ -22,8 +22,6 @@ void tools::tools_LogInfo(std::string info)
 
 int tools::tools_GetBoardLayerCount(void*& Board, void *&Job, void *&Pcb, int &layercount)
 {
-    //vSDK& v = initsdk();
-
     // 初始化vSDK
     QString exepath = QApplication::applicationDirPath();
     if (initsdk().vSDK_Init(exepath.toStdString().c_str()) != 1){
