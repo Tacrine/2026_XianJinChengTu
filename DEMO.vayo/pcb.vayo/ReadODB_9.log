@@ -1,0 +1,21 @@
+2026-04-07 20:47:26 begin Read_LayerFile: F:/VayoPro/DFX MetaLab/Temp/3956/UNZIP/odbjob/steps/pcb/layers/spb/features
+2026-04-07 20:47:26 Read Layer SymbolInfo: 0, r13.78; Times: 0.000000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 1, r19.69; Times: 0.001000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 2, r20; Times: 0.003000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 3, r40; Times: 0.003000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 4, s39.37; Times: 0.003000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 5, rect19.69x21.65; Times: 0.005000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 6, rect21.65x19.69; Times: 0.008000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 7, rect25.59x19.69; Times: 0.009000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 8, rect25.59x9.84; Times: 0.009000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 9, rect29.53x35.43; Times: 0.011000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 10, rect35.43x29.53; Times: 0.013000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 11, rect39.37x55.12; Times: 0.013000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 12, rect55.12x39.37; Times: 0.014000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 13, rect62.99x133.86; Times: 0.017000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 14, rect64.96x51.18; Times: 0.020000
+2026-04-07 20:47:26 begin Set_LYR_FID_PARTIDPINID: SPB
+2026-04-07 20:47:26 end Set_LYR_FID_PARTIDPINID: 453
+2026-04-07 20:47:26 save Layer F:/VayoPro/DFX MetaLab/Temp/3956/tempproj.vayo/pcb.vayo/9.LAYER begin.
+2026-04-07 20:47:26 save Layer 9, SPB end.
+2026-04-07 20:47:26 Read_LayerFile end. SPB; Feature Count: 772; Times: 0.053000

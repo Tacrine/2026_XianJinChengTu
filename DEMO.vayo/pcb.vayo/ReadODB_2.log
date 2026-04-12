@@ -1,0 +1,69 @@
+2026-04-07 20:47:25 begin Read_LayerFile: F:/VayoPro/DFX MetaLab/Temp/3956/UNZIP/odbjob/steps/pcb/layers/spt/features
+2026-04-07 20:47:25 Read Layer SymbolInfo: 0, r13.78; Times: 0.000000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 1, r19.69; Times: 0.001000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 2, r30; Times: 0.003000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 3, r40; Times: 0.003000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 4, s35.43; Times: 0.003000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 5, s39.37; Times: 0.005000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 6, s50; Times: 0.005000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 7, s110.24; Times: 0.005000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 8, rect100.39x9.84; Times: 0.006000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 9, rect106.3x51.18; Times: 0.007000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 10, rect11.81x29.53; Times: 0.007000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 11, rect11.81x7.87; Times: 0.007000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 12, rect120.08x139.76; Times: 0.009000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 13, rect120x100; Times: 0.009000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 14, rect124.02x94.49; Times: 0.009000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 15, rect139.76x120.08; Times: 0.010000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 16, rect13x63; Times: 0.011000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 17, rect15.75x25.59; Times: 0.011000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 18, rect15.75x66.93; Times: 0.011000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 19, rect17.72x82.68; Times: 0.012000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 20, rect19.69x21.65; Times: 0.012000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 21, rect19.69x25.59; Times: 0.013000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 22, rect21.65x19.69; Times: 0.013000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 23, rect23.62x62.99; Times: 0.013000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 24, rect23.62x90.55; Times: 0.015000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 25, rect25.59x15.75; Times: 0.015000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 26, rect25.59x19.69; Times: 0.015000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 27, rect25.59x39.37; Times: 0.015000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 28, rect25.59x9.84; Times: 0.017000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 29, rect27.56x59.06; Times: 0.017000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 30, rect29.53x11.81; Times: 0.017000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 31, rect29.53x35.43; Times: 0.018000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 32, rect35.43x15.75; Times: 0.018000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 33, rect35.43x29.53; Times: 0.019000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 34, rect35.43x94.49; Times: 0.020000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 35, rect36x40; Times: 0.020000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 36, rect39.37x13.78; Times: 0.020000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 37, rect39.37x25.59; Times: 0.021000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 38, rect39.37x55.12; Times: 0.022000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 39, rect45.28x80.71; Times: 0.023000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 40, rect47.24x55.12; Times: 0.023000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 41, rect51.18x106.3; Times: 0.023000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 42, rect51.18x70.87; Times: 0.024000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 43, rect55.12x39.37; Times: 0.024000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 44, rect55.12x47.24; Times: 0.024000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 45, rect59.06x27.56; Times: 0.026000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 46, rect59.06x86.61; Times: 0.026000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 47, rect62.99x133.86; Times: 0.026000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 48, rect62.99x23.62; Times: 0.026000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 49, rect62.99x86.61; Times: 0.027000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 50, rect63x11; Times: 0.027000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 51, rect63x13; Times: 0.027000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 52, rect70.87x51.18; Times: 0.029000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 53, rect80.71x45.28; Times: 0.030000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 54, rect84.65x29.53; Times: 0.030000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 55, rect86.61x62.99; Times: 0.031000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 56, rect9.84x25.59; Times: 0.031000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 57, rect9.84x59.06; Times: 0.031000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 58, rect90.55x23.62; Times: 0.032000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 59, rect94.49x124.02; Times: 0.032000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 60, rect94.49x23.62; Times: 0.032000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 61, rect94.49x35.43; Times: 0.034000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 62, rect98.43x59.06; Times: 0.034000
+2026-04-07 20:47:25 begin Set_LYR_FID_PARTIDPINID: SPT
+2026-04-07 20:47:25 end Set_LYR_FID_PARTIDPINID: 2140
+2026-04-07 20:47:25 save Layer F:/VayoPro/DFX MetaLab/Temp/3956/tempproj.vayo/pcb.vayo/2.LAYER begin.
+2026-04-07 20:47:25 save Layer 2, SPT end.
+2026-04-07 20:47:25 Read_LayerFile end. SPT; Feature Count: 2163; Times: 0.081000

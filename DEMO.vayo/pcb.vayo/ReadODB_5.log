@@ -1,0 +1,37 @@
+2026-04-07 20:47:25 begin Read_LayerFile: F:/VayoPro/DFX MetaLab/Temp/3956/UNZIP/odbjob/steps/pcb/layers/gnd/features
+2026-04-07 20:47:25 Read Layer SymbolInfo: 0, r23.62; Times: 0.000000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 1, r25.59; Times: 0.002000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 2, r32; Times: 0.002000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 3, r38; Times: 0.004000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 4, r49.21; Times: 0.004000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 5, r55.12; Times: 0.006000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 6, r68.9; Times: 0.006000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 7, r70.87; Times: 0.007000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 8, r72; Times: 0.008000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 9, r80.71; Times: 0.008000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 10, r104.33; Times: 0.008000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 11, r133.86; Times: 0.010000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 12, r165.35; Times: 0.010000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 13, r169.29; Times: 0.010000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 14, oval159.45x68.9; Times: 0.011000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 15, oval68.9x159.45; Times: 0.012000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 16, oval68.9x175.2; Times: 0.012000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 17, tb280x165d215x090; Times: 0.013000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 18, tb330x165d270x090; Times: 0.013000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 19, tb340x130d240x080p; Times: 0.015000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 20, tb340x130d240x080p+1; Times: 0.016000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 21, ths54.99x45x45x4x14.99; Times: 0.017000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 22, ths7.16x4.47x45x4x1.41; Times: 0.018000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 23, ths70.01x55.99x45x4x20; Times: 0.019000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 24, ths70x46x45x4x15; Times: 0.019000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 25, ths71x57x45x4x20; Times: 0.021000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 26, ths81x67x45x4x20; Times: 0.021000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 27, ths85x71x45x4x20; Times: 0.021000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 28, ths89x75.01x45x4x20; Times: 0.022000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 29, ths90.06x45.98x45x4x19.94; Times: 0.022000
+2026-04-07 20:47:25 Read Layer SymbolInfo: 30, ths93.99x80.01x45x4x20; Times: 0.024000
+2026-04-07 20:47:25 begin Set_LYR_FID_PARTIDPINID: GND
+2026-04-07 20:47:25 end Set_LYR_FID_PARTIDPINID: 163
+2026-04-07 20:47:25 save Layer F:/VayoPro/DFX MetaLab/Temp/3956/tempproj.vayo/pcb.vayo/5.LAYER begin.
+2026-04-07 20:47:25 save Layer 5, GND end.
+2026-04-07 20:47:25 Read_LayerFile end. GND; Feature Count: 1761; Times: 0.075000

@@ -1,0 +1,42 @@
+2026-04-07 20:47:26 begin Read_LayerFile: F:/VayoPro/DFX MetaLab/Temp/3956/UNZIP/odbjob/steps/pcb/layers/smb/features
+2026-04-07 20:47:26 Read Layer SymbolInfo: 0, r17.72; Times: 0.000000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 1, r23.62; Times: 0.001000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 2, r30; Times: 0.001000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 3, r40; Times: 0.003000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 4, r59.06; Times: 0.003000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 5, r62.99; Times: 0.003000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 6, r66; Times: 0.005000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 7, r74.8; Times: 0.006000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 8, r84.65; Times: 0.006000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 9, r92.52; Times: 0.006000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 10, r98.43; Times: 0.009000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 11, r104.33; Times: 0.009000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 12, r135.83; Times: 0.011000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 13, r139.76; Times: 0.011000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 14, s43.31; Times: 0.012000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 15, s59.06; Times: 0.012000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 16, s62.99; Times: 0.012000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 17, s64.96; Times: 0.014000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 18, s66; Times: 0.015000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 19, s84.65; Times: 0.016000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 20, oval114.17x68.9; Times: 0.017000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 21, oval133.86x68.9; Times: 0.019000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 22, oval137.8x55.12; Times: 0.019000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 23, oval153.54x62.99; Times: 0.021000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 24, oval55.12x137.8; Times: 0.022000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 25, oval62.99x153.54; Times: 0.024000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 26, oval62.99x169.29; Times: 0.024000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 27, oval62.99x43.31; Times: 0.025000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 28, rect23.62x25.59; Times: 0.027000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 29, rect25.59x23.62; Times: 0.029000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 30, rect29.53x13.78; Times: 0.029000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 31, rect29.53x23.62; Times: 0.030000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 32, rect33.46x39.37; Times: 0.033000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 33, rect39.37x33.46; Times: 0.035000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 34, rect43.31x59.06; Times: 0.037000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 35, rect59.06x43.31; Times: 0.038000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 36, rect66.93x137.8; Times: 0.040000
+2026-04-07 20:47:26 Read Layer SymbolInfo: 37, rect68.9x55.12; Times: 0.042000
+2026-04-07 20:47:26 begin Set_LYR_FID_PARTIDPINID: SMB
+2026-04-07 20:47:26 end Set_LYR_FID_PARTIDPINID: 616
+2026-04-07 20:47:26 Read_LayerFile end. SMB; Feature Count: 974; Times: 0.071000
