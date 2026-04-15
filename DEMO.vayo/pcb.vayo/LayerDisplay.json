@@ -271,21 +271,6 @@
                     "Poly-Color": 8388522,
                     "Show": 0,
                     "StartName": ""
-                },
-                {
-                    "AbbreviationLayerSide": "--",
-                    "AbbreviationLayerType": "--",
-                    "EndName": "",
-                    "ID": 19,
-                    "LayerSide": "OTHER",
-                    "LayerType": "OTHER",
-                    "Line-Color": 14211203,
-                    "Name": "Hello_World",
-                    "Normal": 0,
-                    "Pad-Color": 14211203,
-                    "Poly-Color": 14211203,
-                    "Show": 0,
-                    "StartName": ""
                 }
             ]
         }

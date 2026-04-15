@@ -43,6 +43,11 @@ public:
     logic(QWidget* parent);
     // 执行功能
     int run();
+
+    // 绘制圆
+    int Add_Circle(double circleX, double circleY, double circleDiameter, bool circleFilled,
+                   bool circlePositiveNegative, int layerId, int DcodeCount, void *DcodeTable);
+
 private:
     // vSDK工具类
     vSDK vSDK;

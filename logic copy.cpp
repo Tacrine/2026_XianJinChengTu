@@ -77,9 +77,9 @@ int logic::run()
 
     // 使用vSDK生成Job
     // 已有Job的名称
-    const char* JobName = "First_Job_Study_Qt.job";
+    const char* JobName = "Qt_AND_vSDK.job";
     // 生成的新Job路径
-    const char* NewJobPath = "F:/VayoPro/DFX MetaLab/Help/Example Program/First_Study_Qt/DEMO.vayo/newExample.job";
+    const char* NewJobPath = "F:/VayoPro/DFX MetaLab/Help/Example Program/Qt_AND_vSDK/DEMO.vayo/newExample.job";
 
     return 0;
 }

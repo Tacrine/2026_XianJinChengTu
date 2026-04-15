@@ -6,6 +6,7 @@ logic::logic(QWidget* parent) {
 
 int logic::run()
 {
+/*
     // 打开选择文件保存路径窗口
     QString filePath = QFileDialog::getSaveFileName(mainWidget, "Save File", "", "All Files (*);;Text Files (*.txt)");
     if (filePath.isEmpty())
@@ -71,6 +72,127 @@ int logic::run()
     } else {
         qDebug() << "写入文件失败";
     }
+*/
+
+    int layerCount = -1;    // 记录层的个数
+    if(tools::GetBoardLayerCount(BOARD_PTR, JOB_PTR, PCB_PTR, layerCount) != 1) // 初始化vSDK并获取当前Board指针,Job指针,Pcb指针和层的个数
+    {
+        qDebug() << "获取Board层个数失败";
+        return -1;
+    }
+
+    // 向Job中添加一个新的PCB
+    const char* newPcbName = "NewPCB";
+    void* newPCB = nullptr;
+    if(tools::initsdk().vSDK_Job_AddPcb(JOB_PTR, newPcbName, newPCB) != 1)
+    {
+        qDebug() << "向Job中添加一个新的PCB失败";
+        return -1;
+    }
+    qDebug() << "即将刷新";
+    //tools::initsdk().vSDK_Display_AddPcbContext();    // 用于添加PCB上下文
+    //qDebug() << "刷新vSDK_Display_AddPcbContext";
+
+    // 保存原始PCB指针用于更新
+    void* Pcb[2] = { PCB_PTR, newPCB };
+
+    // 先刷新Job
+    tools::initsdk().vSDK_UpdateVayoAfterAddPcbs(JOB_PTR, Pcb, 2);
+    qDebug() << "刷新vSDK_UpdateVayoAfterAddPcbs";
+
+    // 刷新显示
+    tools::initsdk().vSDK_Display_Refresh();    // 用于绘制图像后刷新
+    qDebug() << "刷新vSDK_Display_Refresh";
+
+    // 保存Job以使更改生效
+    tools::initsdk().vSDK_SaveJob();
 
     return 0;
+}
+
+int logic::Add_Circle(double circleX, double circleY, double circleDiameter, bool circleFilled,
+                      bool circlePositiveNegative, int layerId, int DcodeCount, void *DcodeTable)
+{
+    // 记录层上新增图形的ObjectID
+    int layerObjectId = -1;
+    // 记录新增的D码
+    void* DCode = nullptr;
+    // 记录D码ID
+    int DcodeID = -1;
+
+    // 记录新生成的圆形shape的指针
+    void *circleShape = nullptr;
+    /* 生成圆形shape
+     * 参数依次为:圆心X轴坐标,圆心Y轴坐标,圆形直径,图形是正片还是负片(true为正片),图形是否填充(true为填充),生成的图形shape指针
+    */
+    tools::initsdk().vSDK_Shape_CreateShapeByCircle(circleX, circleY, circleDiameter, circlePositiveNegative, circleFilled, circleShape);
+    // 若D码为空
+    if (DcodeCount == 0) {
+        // 生成新的D码
+        // 生成D码的名称,并将数据类型转换为char*
+        QString DcodeNametemp = "Circle" + QString::number(circleDiameter);
+        QByteArray temp = DcodeNametemp.toUtf8();
+        char* DcodeName = temp.data();
+        // 用于生成D码的shape
+        void* outShape = nullptr;
+        /* 在D码表中生成新的D码
+         * 参数依次为:D码表指针,新增的D码的名称,D码的别名,生成的D码指针
+        */
+        tools::initsdk().vSDK_Dcode_CreateDcode(DcodeTable, DcodeName, DcodeName, DCode);
+        /* 将shape进行变化
+         * 参数依次为:原始shape的指针,镜像操作(0--不镜像,1--上下镜像,2--左右镜像),旋转角度,X轴偏移,Y轴偏移,变化后的shape指针
+        */
+        tools::initsdk().vSDK_Shape_Transform(circleShape, 0, 0, - circleX, - circleY, outShape);
+        /* 向D码中加入shape
+         * 参数依次为:D码表指针,D码指针,shape指针
+        */
+        tools::initsdk().vSDK_Dcode_AddDcodeShape(DcodeTable, DCode, outShape);
+        /* 新建的D码图形添加完成后,获取D码的ID
+         * 参数依次为:D码表指针,D码指针,D码ID
+        */
+        tools::initsdk().vSDK_Dcode_AddDcodeEnd(DcodeTable, DCode, DcodeID);
+    }else {
+        /* D码表不为空,获取此圆形图形是否已经存在对应的D码
+         * 参数依次为:D码表指针,圆心X轴坐标,圆心Y轴指针,圆形直径,D码ID
+        */
+        tools::initsdk().vSDK_DcodeTable_FindRoundDcodeIDBySize(DcodeTable, 0, 0, circleDiameter, DcodeID);
+        // 若不存在对应的D码
+        if (DcodeID < 0) {
+            // 生成新的D码
+            // 生成D码的名称,并将数据类型转换为char*
+            QString DcodeNametemp = "Circle" + QString::number(circleDiameter);
+            QByteArray temp = DcodeNametemp.toUtf8();
+            char* DcodeName = temp.data();
+            // 用于生成D码的shape
+            void *outShape = nullptr;
+            /* 在D码表中生成新的D码
+             * 参数依次为:D码表指针,新增的D码的名称,D码的别名,生成的D码指针
+            */
+            tools::initsdk().vSDK_Dcode_CreateDcode(DcodeTable, DcodeName, "1", DCode);
+            /* 将shape进行变化
+             * 参数依次为:原始shape的指针,镜像操作(0--不镜像,1--上下镜像,2--左右镜像),旋转角度,X轴偏移,Y轴偏移,变化后的shape指针
+            */
+            tools::initsdk().vSDK_Shape_Transform(circleShape, 0, 0, - circleX, - circleY, outShape);
+            /* 向D码中加入shape
+             * 参数依次为:D码表指针,D码指针,shape指针
+            */
+            tools::initsdk().vSDK_Dcode_AddDcodeShape(DcodeTable, DCode, outShape);
+            /* 新建的D码图形添加完成后,获取D码的ID
+             * 参数依次为:D码表指针,D码指针,D码ID
+            */
+            tools::initsdk().vSDK_Dcode_AddDcodeEnd(DcodeTable, DCode, DcodeID);
+        }
+    }
+    /* 根据D码向层上添加图形
+     * 参数依次为:Board指针,层ID,NetID,镜像操作(0--不镜像,1--上下镜像,2--左右镜像),
+     * 旋转角度,D码ID,图形是正片还是负片(true为正片),图形添加位置X轴坐标,
+     * 图形添加位置Y轴坐标,新增图形的ObjectID
+    */
+    tools::initsdk().vSDK_Layer_AddShapeByDcode(BOARD_PTR, layerId, 0, 0,
+                                                0, DcodeID, circlePositiveNegative, circleX,
+                                                circleY, layerObjectId);
+    // 销毁圆形shape
+    tools::initsdk().vSDK_Shape_DestroyShape(circleShape);
+    // 返回新增图形的ObjectID
+    return layerObjectId;
 }

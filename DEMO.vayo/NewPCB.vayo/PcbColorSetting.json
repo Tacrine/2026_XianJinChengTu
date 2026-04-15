@@ -1,0 +1,110 @@
+{
+    "SysSetting": [
+        {
+            "GlobalForm": {
+                "Background-Color": -16777216,
+                "Board-Vertex-Coordinates": 1,
+                "Coordinate-Axis": 1,
+                "Coordinate-Axis-Size": 1,
+                "Curror-Color": 255,
+                "Curror-Size": 50,
+                "Data-Rendering-Mode": 2,
+                "HighBright-Color": 16777215,
+                "Highlight-Transparent": 255,
+                "Layer-Color-Transform": 1,
+                "Mark": 1,
+                "Mixed-Transparent": 150,
+                "Negative-Layer-View": 0,
+                "Origin": 1,
+                "Origin-Color": 16777215,
+                "Origin-Size": 10,
+                "PCB Body": 0,
+                "Part-Draw-By-Layer-Mode": 0,
+                "Single-Side-Display-Mode": 0,
+                "Transparent": 125,
+                "Unify-Object-Color": 1
+            }
+        },
+        {
+            "PartSetting": [
+                {
+                    "Part": {
+                        "Body": 1,
+                        "Body-Color": 16777215,
+                        "OutLine-Color": 16777215,
+                        "Outline": 1,
+                        "Outline-Color": 16777215,
+                        "PartText": 1,
+                        "PartText-Color": 16777215,
+                        "Polarity": 1,
+                        "Polarity-Color": 16755455
+                    }
+                },
+                {
+                    "PartPin": {
+                        "FirstPin-Color": 54682,
+                        "Pin": 1,
+                        "Pin-Color": 15635200,
+                        "PinDrill-Color": 10514123,
+                        "PinHole": 1,
+                        "PinPolarity-Color": 8366847,
+                        "PinText": 1,
+                        "PinText-Color": 16777215,
+                        "Profile": 0
+                    }
+                }
+            ]
+        },
+        {
+            "CompSetting": [
+                {
+                    "Components": {
+                        "CompBody": 1,
+                        "CompBody-Color": 65365,
+                        "CompOutLine-Color": 65535,
+                        "CompOutline": 1,
+                        "CompOutline-Color": 43690,
+                        "CompPolarity-Color": 16711680,
+                        "CompPolarity-filling": 1,
+                        "CompText": 1,
+                        "CompText-Color": 16776960,
+                        "Contour": 1
+                    }
+                },
+                {
+                    "CompPin": {
+                        "Comp-Pin": 1,
+                        "CompFirstPin-Color": 65344,
+                        "CompPin-Color": 16711935,
+                        "CompPin-Contour": 1,
+                        "CompPin-Text": 1,
+                        "CompPin-filling": 1,
+                        "CompPinDrill-Color": 16777215,
+                        "CompPinPolarity-Color": 16711680,
+                        "CompPinText-Color": 6842472
+                    }
+                }
+            ]
+        },
+        {
+            "Normal": [
+                {
+                    "LayerSide": "TOP",
+                    "LayerType": "SIGNAL"
+                },
+                {
+                    "LayerSide": "BOTTOM",
+                    "LayerType": "SIGNAL"
+                },
+                {
+                    "LayerSide": "",
+                    "LayerType": "PROFILE"
+                },
+                {
+                    "LayerSide": "",
+                    "LayerType": "ROUT"
+                }
+            ]
+        }
+    ]
+}

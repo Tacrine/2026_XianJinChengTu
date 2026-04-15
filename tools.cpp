@@ -147,11 +147,17 @@ int tools::getLayeridName(void*& Board, int layercount, int &ilayerid, char *nam
     return 1;
 };
 
+/**
+ * @brief 获取指定层的对象数量
+ * @param Board Board对象指针
+ * @param layerid 层ID
+ * @param iObjCount [输出] 该层的对象数量
+ * @return 成功返回1，失败返回负数
+ */
 int tools::layerid_getObjCount(void* Board, int layerid, int& iObjCount)
 {
-    initsdk().vSDK_Layer_LoadLayerByLayerID(Board, layerid); // 加载层数据
-    int result = initsdk().vSDK_Layer_GetLayerObjectCount(Board, layerid, iObjCount); // iObjCount(成功返回1)
-    return result;
+    initsdk().vSDK_Layer_LoadLayerByLayerID(Board, layerid);
+    return initsdk().vSDK_Layer_GetLayerObjectCount(Board, layerid, iObjCount);
 }
 
 int tools::layerid_getLayerGraphicObj(void* Board, int &LayerID, int StartCount,  void *ShapeConter)
@@ -160,10 +166,42 @@ int tools::layerid_getLayerGraphicObj(void* Board, int &LayerID, int StartCount,
     initsdk().vSDK_Board_SaveLayer(Board, LayerID);
     initsdk().vSDK_Board_FreeMemoryLayer(Board, LayerID, 1);
     initsdk().vSDK_Board_ReLoadLayer(Board, LayerID, 1);
-    tools::layerid_getObjCount(Board, LayerID, iCount);
+    if(tools::layerid_getObjCount(Board, LayerID, iCount) != 1){
+        qDebug() << "获取层对象数量失败";
+        return -1;
+    }
     for(int i = 0; i < iCount; ++i) {
         int iObjid = i + 1;
         initsdk().vSDK_Layer_GetLayerObjectToShapeConter(Board, 1, StartCount + iObjid, LayerID, iObjid, 0, ShapeConter);
     }
     return iCount;
 };
+
+/**
+ * @brief 创建新层
+ * @details 如果层已存在则先删除再创建，确保最终创建指定名称的层
+ * @param Board Board对象指针
+ * @param ilayerid [输出] 创建成功后的层ID
+ * @param layername 层名称
+ * @return 成功返回层ID，失败返回-1
+ * @note 缺少层管理刷新按钮，新生成层不显示，勾选其他层后显示
+ */
+int tools::board_createLayer(void* Board, int& ilayerid, QString layername)
+{
+    QByteArray Qba = layername.toUtf8();
+    char* tempcstr = Qba.data();
+    void* layer = nullptr;
+    
+    if(initsdk().vSDK_Board_GetLayerByName(Board, tempcstr, layer) != 1){
+        qDebug() << "获取层对象失败";
+        return -1;
+    }
+    char* _layername;
+    if (layer != nullptr) {
+        initsdk().vSDK_Layer_GetLayerName(layer, _layername);
+        initsdk().vSDK_Board_DeleteLayer(Board, tempcstr);
+    }
+    initsdk().vSDK_Board_AddLayer(Board, tempcstr, layer);
+    initsdk().vSDK_Layer_GetLayerName(layer, _layername);
+    return initsdk().vSDK_Layer_GetLayerID(layer, ilayerid);
+}

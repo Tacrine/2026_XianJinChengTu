@@ -31,6 +31,7 @@ public:
 
     static int layerid_getLayerGraphicObj(void* Board, int &LayerID, int StartCount,  void *ShapeConter);
 
+    static int board_createLayer(void* Board, int& ilayerid, QString layername);
 };
 
 #endif // H
