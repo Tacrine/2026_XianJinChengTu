@@ -101,6 +101,7 @@ int logic::run()
     tools::initsdk().vSDK_SaveJob();
 
 */
+
 //=========================以下部分是添加图像部分=========================
     int layerCount = -1, layerID = -1;
 
@@ -110,7 +111,7 @@ int logic::run()
     tools::initsdk().vSDK_Board_DeleteLayer(BOARD_PTR, "Hello"); // 删除Board上名为hello的层，layerID为新增的层的ID
 
     if (tools::board_createLayer(BOARD_PTR, layerID, "Hello") == 1) // 在board上创建名为Hello的层，并给layerID赋值
-        qDebug() << "创建层失败";
+        qDebug() << "创建新层成功";
 
     if (tools::initsdk().vSDK_Board_UpdateLayerConfigFile(PCB_PTR, true) == 1) // 新增层后,刷新Pcb中的层配置文件,true表示有新增层
         qDebug() << "刷新Pcb中的层配置文件成功";
@@ -119,13 +120,75 @@ int logic::run()
     int DcodeCount = -1;    // 记录Dcode的个数
     void* DcodeTable_PTR = nullptr;      // D码表指针
     if(tools::initsdk().vSDK_Layer_GetDcodeCountByLayerId(BOARD_PTR, layerID, DcodeCount, DcodeTable_PTR) == 1)
-        qDebug() << "获取Dcode个数成功";
+        qDebug() << "根据层ID获取对应的D码表指针和D码个数成功";
 
+    // 向指定的层上添加圆形
+    if(logic::Add_Circle(0, 0, 5, true, true, layerID, DcodeCount, DcodeTable_PTR) == 1)
+        qDebug() << "添加圆形成功";
+
+    // 向指定的层上添加矩形
+    if (logic::Add_Rectangle(10, 2, 6, 4, true, true, layerID, DcodeCount, DcodeTable_PTR) == 1)
+        qDebug() << "添加矩形成功";
+
+    // 向层上添加线段
+    // shape指针,记录待添加的线段shape
+    void *lineShape = nullptr;
+    // 记录线段图形的ObjectID
+    int lineLayerObjectID = -1;
+    /* 生成线段shape
+     * 参数依次为:线段起点X轴坐标,线段起点Y轴坐标,线段终点X轴坐标,线段终点Y轴坐标,
+     * 线长(矩形线头使用),线宽(矩形线头使用),是否为矩形线头(false则为圆形线头),图形为正片还是负片(true为正片),
+     * 图形是否填充(true为填充),生成的shape指针.
+     */
+    if (tools::initsdk().vSDK_Shape_CreateShapeByLine(20, 0, 20, 20, 0.01, 0.01, false, true, true, lineShape) == 1)
+        qDebug() << "生成线段shape成功";
+    /* 将生成的线段shape添加至层上
+     * 参数依次为:Board指针,层ID,NetID,shape指针,新增图形对应的ObjectID
+     */
+    if (tools::initsdk().vSDK_Layer_AddShapeByLine(BOARD_PTR, layerID, 0, lineShape, lineLayerObjectID) == 1)
+        qDebug() << "添加线段成功";
+
+        // 向层上添加弧形
+    // shape指针,记录待添加的弧形shape
+    void* arcShape = nullptr;
+    // 记录弧形的ObjectID
+    int arcLayerObjectID = -1;
+    /* 生成弧形shape
+     * 参数依次为:弧形圆心X轴坐标,弧形圆心Y轴坐标,弧形半径,起始弧度,
+     * 旋转弧度,线长(矩形线头使用),线宽(矩形线头使用),是否为矩形线头(false则为圆形线头),
+     * 图形为正片还是负片(true为正片),图形是否填充(true为填充),生成的shape指针.
+    */
+    if (tools::initsdk().vSDK_Shape_CreateShapeByArc(1, -10, 5, 0, M_PI, 0.01, 0.01, true, true, true, arcShape) == 1)
+        qDebug() << "生成弧形shape成功";
+    /* 将生成的弧形shape添加至层上
+     * 参数依次为:Board指针,层ID,NetID,shape指针,新增图形对应的ObjectID
+    */
+    if (tools::initsdk().vSDK_Layer_AddShapeByArc(BOARD_PTR, layerID, 0, arcShape, arcLayerObjectID) == 1)
+        qDebug() << "添加弧形成功";
+
+        // 向层上添加弧形
+    // shape指针,记录待添加的弧形shape
+    void* arcShape = nullptr;
+    // 记录弧形的ObjectID
+    int arcLayerObjectID = -1;
+    /* 生成弧形shape
+     * 参数依次为:弧形圆心X轴坐标,弧形圆心Y轴坐标,弧形半径,起始弧度,
+     * 旋转弧度,线长(矩形线头使用),线宽(矩形线头使用),是否为矩形线头(false则为圆形线头),
+     * 图形为正片还是负片(true为正片),图形是否填充(true为填充),生成的shape指针.
+    */
+    tools::initsdk().vSDK_Shape_CreateShapeByArc(1, -10, 5, 0,
+                                              M_PI, 0.01, 0.01, true,
+                                              true, true, arcShape);
+    /* 将生成的弧形shape添加至层上
+     * 参数依次为:Board指针,层ID,NetID,shape指针,新增图形对应的ObjectID
+    */
+    tools::initsdk().vSDK_Layer_AddShapeByArc(BOARD_PTR, layerID, 0, arcShape, arcLayerObjectID);
 
 
     return 0;
 }
 
+//===================以下是添加图形的函数====================
 int logic::Add_Circle(double circleX, double circleY, double circleDiameter, bool circleFilled,
                       bool circlePositiveNegative, int layerId, int DcodeCount, void *DcodeTable)
 {

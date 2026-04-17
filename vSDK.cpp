@@ -10962,6 +10962,34 @@ int vSDK::vSDK_Shape_CreateShapeByLine(double StartX, double StartY, double EndX
 }
 
 // VSDK_EXPORT int vSDK_Shape_CreateShapeByArc(double CenterX, double CenterY, double Radius, double StartAngle, double AngleRotate, double LineLength, double LineWidth, bool isRectangle, bool PositiveNegative, bool Filled, Shape* &_Shape);
+/**
+ * @brief 通过圆弧参数创建图形对象
+ *
+ * 根据给定的圆心、半径、角度等几何参数，创建圆弧或扇形图形。
+ * 此函数通过动态加载 vSDK.dll 中的对应函数实现。
+ *
+ * @param CenterX       圆心 X 坐标
+ * @param CenterY       圆心 Y 坐标
+ * @param Radius        圆弧半径
+ * @param StartAngle    起始角度（度）
+ * @param AngleRotate   旋转角度（度），正值为逆时针
+ * @param LineLength    线长（用于线段端点）
+ * @param LineWidth     线宽
+ * @param IsRectangle   端点是否为矩形（true=矩形，false=圆形）
+ * @param PositiveNegative 正负方向标志
+ * @param Filled        是否填充（true=填充，false=仅轮廓）
+ * @param Shape         [输出] 创建的图形对象指针引用
+ *
+ * @return int 操作结果，0 表示成功，非零表示失败
+ *
+ * @note 如果 vSDK.dll 未加载或函数不存在，返回 0
+ * @see vSDK_Shape_CreateShapeByLine, vSDK_Shape_CreateShapeByCircle
+ *
+ * @example
+ *   void* shape = nullptr;
+ *   int ret = vSDK_Shape_CreateShapeByArc(100.0, 100.0, 50.0, 0.0, 90.0, 
+ *                                         0.0, 0.5, false, true, false, shape);
+ */
 int vSDK::vSDK_Shape_CreateShapeByArc(double CenterX, double CenterY, double Radius, double StartAngle, double AngleRotate, double LineLength, double LineWidth, bool IsRectangle, bool PositiveNegative, bool Filled, void* &Shape)
 {
     int result=0;
