@@ -48,12 +48,16 @@ public:
     int Add_Circle(double circleX, double circleY, double circleDiameter, bool circleFilled,
                    bool circlePositiveNegative, int layerId, int DcodeCount, void *DcodeTable);
 
+    // 绘制矩形
+    int Add_Rectangle(double CenterX, double CenterY, double Length, double Width, bool PositiveNegative, bool Filled,
+                      int layerId, int DcodeCount, void *DcodeTable);
+
 private:
     // vSDK工具类
     vSDK vSDK;
 
-    // Job工程指针 
-    void* JOB_PTR = nullptr;
+    // Job工程指针
+    void *JOB_PTR = nullptr;
     // PCB指针
     void* PCB_PTR = nullptr;
     // Board指针
