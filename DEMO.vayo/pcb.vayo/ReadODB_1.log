@@ -1,9 +1,0 @@
-2026-04-07 20:47:25 begin Read_LayerFile: F:/VayoPro/DFX MetaLab/Temp/3956/UNZIP/odbjob/steps/pcb/layers/sst/features
-2026-04-07 20:47:25 Read Layer SymbolInfo: 0, r5; Times: 0.000000
-2026-04-07 20:47:25 Read Layer SymbolInfo: 1, r5.12; Times: 0.002000
-2026-04-07 20:47:25 Read Layer SymbolInfo: 2, r5.12; Times: 0.002000
-2026-04-07 20:47:25 begin Set_LYR_FID_PARTIDPINID: SST
-2026-04-07 20:47:25 end Set_LYR_FID_PARTIDPINID: 0
-2026-04-07 20:47:25 save Layer F:/VayoPro/DFX MetaLab/Temp/3956/tempproj.vayo/pcb.vayo/1.LAYER begin.
-2026-04-07 20:47:25 save Layer 1, SST end.
-2026-04-07 20:47:25 Read_LayerFile end. SST; Feature Count: 35377; Times: 0.571000

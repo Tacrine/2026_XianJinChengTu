@@ -1,7 +1,0 @@
-2026-04-07 20:47:26 begin Read_LayerFile: F:/VayoPro/DFX MetaLab/Temp/3956/UNZIP/odbjob/steps/pcb/layers/rout/features
-2026-04-07 20:47:26 Read Layer SymbolInfo: 0, r0; Times: 0.000000
-2026-04-07 20:47:26 begin Set_LYR_FID_PARTIDPINID: ROUT
-2026-04-07 20:47:26 end Set_LYR_FID_PARTIDPINID: 0
-2026-04-07 20:47:26 save Layer F:/VayoPro/DFX MetaLab/Temp/3956/tempproj.vayo/pcb.vayo/10.LAYER begin.
-2026-04-07 20:47:26 save Layer 10, ROUT end.
-2026-04-07 20:47:26 Read_LayerFile end. ROUT; Feature Count: 6; Times: 0.017000
