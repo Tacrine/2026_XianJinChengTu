@@ -349,36 +349,45 @@ int logic::Add_Rectangle(double CenterX, double CenterY, double Length, double W
         /* 在D码表中生成新的D码
          * 参数依次为:D码表指针,新增的D码的名称,D码的别名,生成的D码指针
         */
-        if(tools::initsdk().vSDK_Dcode_CreateDcode(DcodeTable, DcodeName, DcodeName, DcodeTable_PTR) == 1)
-            qDebug() << "创建D码成功";
-
+        if(tools::initsdk().vSDK_Dcode_CreateDcode(DcodeTable, DcodeName, DcodeName, DcodeTable_PTR) != 1){    
+            qDebug() << "创建D码失败";
+            return -1;
+        }
         // 用于生成D码的shape
         void *outShape = nullptr;
         /* 将shape进行变化
          * 参数依次为:原始shape的指针,镜像操作(0--不镜像,1--上下镜像,2--左右镜像),旋转角度,X轴偏移,Y轴偏移,变化后的shape指针
         */
-        if(tools::initsdk().vSDK_Shape_Transform(shape, 0, 0, - CenterX, - CenterY, outShape) == 1)
-            qDebug() << "形状变换成功";
+        if(tools::initsdk().vSDK_Shape_Transform(shape, 0, 0, - CenterX, - CenterY, outShape) != 1){
+            qDebug() << "形状变换失败";
+            return -1;
+        }
 
         /* 向D码中加入shape
          * 参数依次为:D码表指针,D码指针,shape指针
         */
-        if(tools::initsdk().vSDK_Dcode_AddDcodeShape(DcodeTable, DcodeTable_PTR, outShape) == 1)
-            qDebug() << "向D码中加入shape成功";
+        if(tools::initsdk().vSDK_Dcode_AddDcodeShape(DcodeTable, DcodeTable_PTR, outShape) != 1){
+            qDebug() << "向D码中加入shape失败";
+            return -1;
+        }
 
         /* 新建的D码图形添加完成后,获取D码的ID
          * 参数依次为:D码表指针,D码指针,D码ID
         */
-        if(tools::initsdk().vSDK_Dcode_AddDcodeEnd(DcodeTable, DcodeTable_PTR, DcodeID) == 1)
-            qDebug() << "获取D码ID成功";
+        if(tools::initsdk().vSDK_Dcode_AddDcodeEnd(DcodeTable, DcodeTable_PTR, DcodeID) != 1){
+            qDebug() << "获取D码ID失败";
+            return -1;
+        }
     }
     else
     {
         /* D码表不为空,获取此矩形图形是否已经存在对应的D码
          * 参数依次为:D码表指针,矩形中心点X轴坐标,矩形中心点Y轴坐标,矩形长,矩形宽,D码ID
          */
-        if (tools::initsdk().vSDK_DcodeTable_FindRectangleDcodeIDBySize(DcodeTable, 0, 0, Length, Width, DcodeID) == 1)
-            qDebug() << "获取此矩形图形对应的D码ID成功";
+        if (tools::initsdk().vSDK_DcodeTable_FindRectangleDcodeIDBySize(DcodeTable, 0, 0, Length, Width, DcodeID) != 1){
+            qDebug() << "获取此矩形图形对应的D码ID失败";
+            return -1;
+        }
         // 若不存在对应的D码
         if (DcodeID < 0)
         {
@@ -390,25 +399,33 @@ int logic::Add_Rectangle(double CenterX, double CenterY, double Length, double W
             /* 在D码表中生成新的D码
              * 参数依次为:D码表指针,新增的D码的名称,D码的别名,生成的D码指针
              */
-            if (tools::initsdk().vSDK_Dcode_CreateDcode(DcodeTable, DcodeName, DcodeName, DcodeTable_PTR) == 1)
-                qDebug() << "创建D码成功";
+            if (tools::initsdk().vSDK_Dcode_CreateDcode(DcodeTable, DcodeName, DcodeName, DcodeTable_PTR) != 1){
+                qDebug() << "创建D码失败";
+                return -1;
+            }
             // 用于生成D码的shape
             void *outShape = nullptr;
             /* 将shape进行变化
              * 参数依次为:原始shape的指针,镜像操作(0--不镜像,1--上下镜像,2--左右镜像),旋转角度,X轴偏移,Y轴偏移,变化后的shape指针
              */
-            if (tools::initsdk().vSDK_Shape_Transform(shape, 0, 0, -CenterX, -CenterY, outShape) == 1)
-                qDebug() << "形状变换成功";
+            if (tools::initsdk().vSDK_Shape_Transform(shape, 0, 0, -CenterX, -CenterY, outShape) != 1){
+                qDebug() << "形状变换失败";
+                return -1;
+            }
             /* 向D码中加入shape
              * 参数依次为:D码表指针,D码指针,shape指针
              */
-            if (tools::initsdk().vSDK_Dcode_AddDcodeShape(DcodeTable, DcodeTable_PTR, outShape) == 1)
-                qDebug() << "向D码中加入shape成功";
+            if (tools::initsdk().vSDK_Dcode_AddDcodeShape(DcodeTable, DcodeTable_PTR, outShape) != 1){
+                qDebug() << "向D码中加入shape失败";
+                return -1;
+            }
             /* 新建的D码图形添加完成后,获取D码的ID
              * 参数依次为:D码表指针,D码指针,D码ID
              */
-            if (tools::initsdk().vSDK_Dcode_AddDcodeEnd(DcodeTable, DcodeTable_PTR, DcodeID) == 1)
-                qDebug() << "获取D码ID成功";
+            if (tools::initsdk().vSDK_Dcode_AddDcodeEnd(DcodeTable, DcodeTable_PTR, DcodeID) != 1){
+                qDebug() << "获取D码ID失败";
+                return -1;
+            }
         }
     }
     /* 根据D码向层上添加图形
