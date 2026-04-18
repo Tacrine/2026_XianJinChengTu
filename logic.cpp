@@ -132,7 +132,8 @@ int logic::run()
     int result = logic::Add_Rectangle(10, 2, 6, 4, true, true, layerID, DcodeCount, DcodeTable_PTR);
         qDebug() << "添加矩形结果:" << result;
 */
-
+/*
+//=========================以下部分是添加线段部分=========================
     int layerCount = -1, layerID = -1;
 
     if (tools::GetBoardLayerCount(BOARD_PTR, JOB_PTR, PCB_PTR, layerCount) == 1)
@@ -230,7 +231,7 @@ int logic::run()
     tools::initsdk().vSDK_Shape_DestroyShape(ploygonShape);
     // 销毁ArcOrPoint指针
     tools::initsdk().vSDK_Shape_DestroyArcOrPoints(iArcOrPoint);
-
+*/
 
     // 当层ID大于0时刷新层
     if (layerID >= 0)
@@ -470,3 +471,4 @@ int logic::Add_Rectangle(double CenterX, double CenterY, double Length, double W
     // 返回新增图形的ObjectID
     return layerObjectId;
 }
+
