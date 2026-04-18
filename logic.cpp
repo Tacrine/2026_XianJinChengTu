@@ -357,18 +357,33 @@ int logic::Add_Rectangle(double CenterX, double CenterY, double Length, double W
         void *outShape = nullptr;
         /* 将shape进行变化
          * 参数依次为:原始shape的指针,镜像操作(0--不镜像,1--上下镜像,2--左右镜像),旋转角度,X轴偏移,Y轴偏移,变化后的shape指针
-        */
-        if(tools::initsdk().vSDK_Shape_Transform(shape, 0, 0, - CenterX, - CenterY, outShape) != 1){
-            qDebug() << "形状变换失败";
-            return -1;
+         */
+        // if(tools::initsdk().vSDK_Shape_Transform(shape, 0, 0, - CenterX, - CenterY, outShape) != 1){
+        //     qDebug() << "形状变换失败1";
+        //     //return -1;
+        // }
+        int transformResult = tools::initsdk().vSDK_Shape_Transform(shape, 0, 0, -CenterX, -CenterY, outShape);
+        qDebug() << "[Debug] Shape Transform result:" << transformResult << "outShape:" << outShape << "input shape:" << shape;
+        if (transformResult != 1)
+        {
+            qDebug() << "形状变换失败1，但继续执行...";
+            // return -1;
         }
+
 
         /* 向D码中加入shape
          * 参数依次为:D码表指针,D码指针,shape指针
         */
-        if(tools::initsdk().vSDK_Dcode_AddDcodeShape(DcodeTable, DcodeTable_PTR, outShape) != 1){
-            qDebug() << "向D码中加入shape失败";
-            return -1;
+        //if(tools::initsdk().vSDK_Dcode_AddDcodeShape(DcodeTable, DcodeTable_PTR, outShape) != 1){
+        //    qDebug() << "向D码中加入shape失败1";
+        //    //return -1;
+        //}
+        int addShapeResult = tools::initsdk().vSDK_Dcode_AddDcodeShape(DcodeTable, DcodeTable_PTR, outShape);
+        qDebug() << "[Debug] Add Dcode Shape result:" << addShapeResult;
+        if (addShapeResult != 1)
+        {
+            qDebug() << "向D码中加入shape失败1，但继续执行...";
+            // return -1;
         }
 
         /* 新建的D码图形添加完成后,获取D码的ID
@@ -376,7 +391,7 @@ int logic::Add_Rectangle(double CenterX, double CenterY, double Length, double W
         */
         if(tools::initsdk().vSDK_Dcode_AddDcodeEnd(DcodeTable, DcodeTable_PTR, DcodeID) != 1){
             qDebug() << "获取D码ID失败";
-            return -1;
+            //return -1;
         }
     }
     else
@@ -409,14 +424,14 @@ int logic::Add_Rectangle(double CenterX, double CenterY, double Length, double W
              * 参数依次为:原始shape的指针,镜像操作(0--不镜像,1--上下镜像,2--左右镜像),旋转角度,X轴偏移,Y轴偏移,变化后的shape指针
              */
             if (tools::initsdk().vSDK_Shape_Transform(shape, 0, 0, -CenterX, -CenterY, outShape) != 1){
-                qDebug() << "形状变换失败";
+                qDebug() << "形状变换失败2";
                 return -1;
             }
             /* 向D码中加入shape
              * 参数依次为:D码表指针,D码指针,shape指针
              */
             if (tools::initsdk().vSDK_Dcode_AddDcodeShape(DcodeTable, DcodeTable_PTR, outShape) != 1){
-                qDebug() << "向D码中加入shape失败";
+                qDebug() << "向D码中加入shape失败2";
                 return -1;
             }
             /* 新建的D码图形添加完成后,获取D码的ID
