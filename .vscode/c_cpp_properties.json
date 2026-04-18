@@ -15,7 +15,7 @@
                 "F:/ProgramData/Qt/Tools/mingw810_64/lib/gcc/x86_64-w64-mingw32/8.1.0/include/**",
                 "F:/ProgramData/Qt/Tools/mingw810_64/lib/gcc/x86_64-w64-mingw32/8.1.0/include/c++/**",
                 "F:/ProgramData/Qt/Tools/mingw810_64/x86_64-w64-mingw32/include/**",
-                "F:/Downloads/2026_vayoInc/Feat_Dev/Qt_AND_vSDK/"
+                "F:/Downloads/2026_vayoInc/Feat_Dev/Qt_AND_vSDK/**"
             ],
             "defines": [
                 "_DEBUG",
