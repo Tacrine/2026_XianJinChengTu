@@ -101,7 +101,7 @@ int logic::run()
     tools::initsdk().vSDK_SaveJob();
 
 */
-
+/*
 //=========================以下部分是添加图像部分=========================
     int layerCount = -1, layerID = -1;
 
@@ -131,8 +131,20 @@ int logic::run()
     //    qDebug() << "添加矩形成功";
     int result = logic::Add_Rectangle(10, 2, 6, 4, true, true, layerID, DcodeCount, DcodeTable_PTR);
         qDebug() << "添加矩形结果:" << result;
+*/
 
-/*  
+    int layerCount = -1, layerID = -1;
+
+    if (tools::GetBoardLayerCount(BOARD_PTR, JOB_PTR, PCB_PTR, layerCount) == 1)
+        qDebug() << "获取Board层个数成功";
+
+    tools::initsdk().vSDK_Board_DeleteLayer(BOARD_PTR, "Hello"); // 删除Board上名为hello的层，layerID为新增的层的ID
+
+    if (tools::board_createLayer(BOARD_PTR, layerID, "Hello") == 1) // 在board上创建名为Hello的层，并给layerID赋值
+        qDebug() << "创建新层成功";
+
+    if (tools::initsdk().vSDK_Board_UpdateLayerConfigFile(PCB_PTR, true) == 1) // 新增层后,刷新Pcb中的层配置文件,true表示有新增层
+        qDebug() << "刷新Pcb中的层配置文件成功";
 
     // 向层上添加线段
     // shape指针,记录待添加的线段shape
@@ -182,7 +194,7 @@ int logic::run()
     // 记录多边形点的个数
     int pointCount = -1;
     // 初始化ArcOrPoint
-    vSDK.vSDK_Shape_CreateArcOrPoints(iArcOrPoint);
+    tools::initsdk().vSDK_Shape_CreateArcOrPoints(iArcOrPoint);
     // 记录弧点半径
     double Radius = 0;
     // 记录弧点起始弧度
@@ -219,10 +231,9 @@ int logic::run()
     // 销毁ArcOrPoint指针
     tools::initsdk().vSDK_Shape_DestroyArcOrPoints(iArcOrPoint);
 
-*/    
 
-        // 当层ID大于0时刷新层
-        if (layerID > 0)
+    // 当层ID大于0时刷新层
+    if (layerID >= 0)
     {
         // 刷新指定的层
         // 参数依次为:待刷新的层的ID,是否显示该层(true为显示)
