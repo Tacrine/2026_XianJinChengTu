@@ -38,6 +38,8 @@ int logic::run()
     tools::initsdk().vSDK_Board_GetPartListCount(BOARD_PTR, PartCount);
     qDebug() << "元器件数量:" << PartCount;
 
+    // 记录目标层的ID
+    int targetLayerID_Top = -1, targetLayerID_Bottom = -1;
     for(int i = 0; i < PartCount; ++i)   // 遍历获取所有元器件
     {
         //获取元件指针
@@ -55,8 +57,116 @@ int logic::run()
         int ShapeCount = -1;
         tools::initsdk().vSDK_PackageShapes_GetOutlineShapeCount(PackageShapes_PTR, ShapeCount);
 
-        // TODO: 视频11
+        // 获取BOARD中层的数量
+        int LayerCount = -1;
+
+        if (tools::initsdk().vSDK_Board_GetLayerListCount(BOARD_PTR, LayerCount) != 1){
+            qDebug() << "获取BOARD中层的数量失败";
+            return -1;
+        }
+        qDebug() << "BOARD中层的数量:" << LayerCount;
+
+        // 遍历所有层，获取需要的层
+        for(int j = 0; j < LayerCount; ++j)
+        {
+            // 获取层的指针
+            void* targetLayer_PTR = nullptr;
+            if(tools::initsdk().vSDK_Board_GetLayerByIndex(BOARD_PTR, j, targetLayer_PTR) != 1){
+                qDebug() << "获取层指针失败";
+                return -1;
+            }
+            // 获取层的类型
+            int targetLayerType = -1;
+            if(tools::initsdk().vSDK_Layer_GetLayerType(targetLayer_PTR, targetLayerType) != 1)
+            {
+                qDebug() <<  "当前层的类型是" << targetLayerType;
+            }
+            if(targetLayerType == 7)
+            {
+                // 当前Layer为SP层
+                // 获取当前层所在的面
+                int targetLayerSide = -1;
+                if(tools::initsdk().vSDK_Layer_GetLayerSide(targetLayer_PTR, targetLayerSide) == 1)
+                {
+                    // Top面
+                    qDebug() << "当前层的面是" << targetLayerSide;
+                    // 记录Top面的ID
+                    if(tools::initsdk().vSDK_Layer_GetLayerID(targetLayer_PTR, targetLayerID_Top) != 1){
+                        qDebug() << "获取Top面ID失败";
+                        return -1;
+                    }
+                }
+                else if(targetLayerSide == 3)
+                {
+                    // Bottom面
+                    qDebug() << "当前层的面是" << targetLayerSide;
+                    // 记录Bottom面的ID
+                    if(tools::initsdk().vSDK_Layer_GetLayerID(targetLayer_PTR, targetLayerID_Bottom) != 1){
+                        qDebug() << "获取Bottom面ID失败";
+                        return -1;
+                    }
+                }
+                if(targetLayerSide != -1 && targetLayerSide != -1)
+                {
+                    // TopSP层和BottomSP层获取到后退出循环
+                    break;
+                }
+            }
+        }
     }
+    // 加载层数据
+    tools::initsdk().vSDK_Layer_LoadLayerByLayerID(BOARD_PTR, targetLayerID_Top);
+    tools::initsdk().vSDK_Layer_LoadLayerByLayerID(BOARD_PTR, targetLayerID_Bottom);
+
+    // 获取层上对象的数量
+    int Top_ObjectCount = -1, Bottom_ObjectCount = -1;
+    tools::initsdk().vSDK_Layer_GetLayerObjectCount(BOARD_PTR, targetLayerID_Top, Top_ObjectCount);
+    qDebug() << "Top层上对象的数量:" << Top_ObjectCount;
+    tools::initsdk().vSDK_Layer_GetLayerObjectCount(BOARD_PTR, targetLayerID_Bottom, Bottom_ObjectCount);
+    qDebug() << "Bottom层上对象的数量:" << Bottom_ObjectCount;
+    
+    // 初始化ShapeConter指针,用于存储层上对象的信息
+    void* Top_ShapeConter_PTR = nullptr,*Bottom_ShapeConter_PTR = nullptr;
+    tools::initsdk().vSDK_CreateShapeConter(Top_ShapeConter_PTR);
+    tools::initsdk().vSDK_CreateShapeConter(Bottom_ShapeConter_PTR);
+
+    // 层上对象的图形数据存入SpaceConter中
+    for(int i = 0; i < Top_ObjectCount; ++i)
+    {
+        tools::initsdk().vSDK_Layer_GetLayerObjectToShapeConter(BOARD_PTR, 1, i + 1, targetLayerID_Top, i + 1, 0, Top_ShapeConter_PTR);
+    }
+    for(int i = 0; i < Bottom_ObjectCount; ++i)
+    {
+        tools::initsdk().vSDK_Layer_GetLayerObjectToShapeConter(BOARD_PTR, 1, i + 1, targetLayerID_Bottom, i + 1, 0, Bottom_ShapeConter_PTR);
+    }
+
+    // 初始化记录碰撞结果的数组OBJ_to_OBJDIS_List
+    void* OBJ_to_OBJDIS_List_PTR = nullptr;
+    tools::initsdk().vSDK_Create_CALC_OBJTOOBJ_DIS_List(OBJ_to_OBJDIS_List_PTR);
+    // 记录碰撞结果的数量
+    int ShapeCollisionResult_Num = -1;
+    // 计算碰撞结果的数量
+    tools::initsdk().vSDK_ShapeConter_GetTouch(Top_ShapeConter_PTR, Bottom_ShapeConter_PTR, OBJ_to_OBJDIS_List_PTR, ShapeCollisionResult_Num);
+    // 获取碰撞结果
+    for(int i = 0; i < ShapeCollisionResult_Num; ++i)
+    {
+        // 碰撞图形在各自ShapeConter中的序号
+        // 其中Aobj对应的图形来自Bottom_ShapeConter_PTR，Bobj对应的图形来自Top_ShapeConter_PTR
+        int Aobj = -1, Bobj = -1;
+        // 碰撞图形的中心点坐标和这两个图形的距离
+        // 其中Axmindis，Aymindis对应Aobj，Bxmindis，Bymindis对应Bobj
+        double Axmindis = 0, Aymindis = 0, Bxmindis = 0, Bymindis = 0, Dis = 0;
+        tools::initsdk().vSDK_CALC_OBJTOOBJ_DIS_List_GetValueByIndex(OBJ_to_OBJDIS_List_PTR, i, Aobj, Axmindis, Aymindis, Bobj, Bxmindis, Bymindis, Dis);
+        // 获取相碰对象的ObjectID
+        int ObjID_TOP = Bobj, ObjID_BOTTOM = Aobj - Top_ObjectCount;
+        // 将碰撞结果输出到终端
+        qDebug() << "碰撞" << "ObjID_TOP:" << ObjID_TOP << "ObjID_BOTTOM:" << ObjID_BOTTOM;
+    }
+    // 释放OBJ_to_OBJDIS_List_PTR
+    tools::initsdk().vSDK_Delete_ShapeConter(Top_ShapeConter_PTR);
+    tools::initsdk().vSDK_Delete_ShapeConter(Bottom_ShapeConter_PTR);
+    // 释放OBJ_to_OBJDIS_List_PTR
+    tools::initsdk().vSDK_Delete_CALC_OBJTOOBJ_DIS_List(OBJ_to_OBJDIS_List_PTR);
 
     return 0;
 }
