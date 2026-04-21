@@ -40,12 +40,71 @@ int logic::run()
 
     // 记录目标层的ID
     int targetLayerID_Top = -1, targetLayerID_Bottom = -1;
-    for(int i = 0; i < PartCount; ++i)   // 遍历获取所有元器件
+
+    // 获取BOARD中层的数量
+    int LayerCount = -1;
+    if (tools::initsdk().vSDK_Board_GetLayerListCount(BOARD_PTR, LayerCount) != 1){
+        qDebug() << "获取BOARD中层的数量失败";
+        return -1;
+    }
+    qDebug() << "BOARD中层的数量:" << LayerCount;
+
+    // 遍历所有层，获取Top和Bottom SP层
+    qDebug() << "开始遍历所有层，以获取Top SP和Bottom SP层";
+    for(int j = 0; j < LayerCount; ++j)
+    {
+        // 获取层的指针
+        void* targetLayer_PTR = nullptr;
+        if(tools::initsdk().vSDK_Board_GetLayerByIndex(BOARD_PTR, j, targetLayer_PTR) != 1){
+            qDebug() << "获取层指针失败";
+            return -1;
+        }
+        // 获取层的类型
+        int targetLayerType = -1;
+        tools::initsdk().vSDK_Layer_GetLayerType(targetLayer_PTR, targetLayerType);
+        qDebug() <<  "当前层的类型是" << targetLayerType;
+        if(targetLayerType == 7)
+        {
+            // 当前Layer为SP层
+            // 获取当前层所在的面
+            int targetLayerSide = -1;
+            tools::initsdk().vSDK_Layer_GetLayerSide(targetLayer_PTR, targetLayerSide);
+            if(targetLayerSide == 1)
+            {
+                // Top面
+                qDebug() << "当前层的面是" << targetLayerSide;
+                // 记录Top面的ID
+                if(tools::initsdk().vSDK_Layer_GetLayerID(targetLayer_PTR, targetLayerID_Top) != 1){
+                    qDebug() << "获取Top面ID失败";
+                    return -1;
+                }
+            }
+            else if(targetLayerSide == 3)
+            {
+                // Bottom面
+                qDebug() << "当前层的面是" << targetLayerSide;
+                // 记录Bottom面的ID
+                if(tools::initsdk().vSDK_Layer_GetLayerID(targetLayer_PTR, targetLayerID_Bottom) != 1){
+                    qDebug() << "获取Bottom面ID失败";
+                    return -1;
+                }
+            }
+            if((targetLayerID_Top != -1) && (targetLayerID_Bottom != -1))
+            {
+                // TopSP层和BottomSP层获取到后退出循环
+                qDebug() << "获取到Top的ID:" << targetLayerID_Top << "Bottom的ID:" << targetLayerID_Bottom;
+                break;
+            }
+        }
+    }
+
+    // 遍历获取所有元器件的外形数据
+    for(int i = 0; i < PartCount; ++i)
     {
         //获取元件指针
         void* Part_PTR = nullptr;
         tools::initsdk().vSDK_Board_GetPartByIndex(BOARD_PTR, i, Part_PTR);
-        
+
         //获取元件ID
         int PartID = -1;
         tools::initsdk().vSDK_Pin_GetPinID(Part_PTR, PartID);
@@ -56,63 +115,6 @@ int logic::run()
         // 获取封装形状中外框Shape的数量
         int ShapeCount = -1;
         tools::initsdk().vSDK_PackageShapes_GetOutlineShapeCount(PackageShapes_PTR, ShapeCount);
-
-        // 获取BOARD中层的数量
-        int LayerCount = -1;
-
-        if (tools::initsdk().vSDK_Board_GetLayerListCount(BOARD_PTR, LayerCount) != 1){
-            qDebug() << "获取BOARD中层的数量失败";
-            return -1;
-        }
-        qDebug() << "BOARD中层的数量:" << LayerCount;
-
-        // 遍历所有层，获取需要的层
-        for(int j = 0; j < LayerCount; ++j)
-        {
-            // 获取层的指针
-            void* targetLayer_PTR = nullptr;
-            if(tools::initsdk().vSDK_Board_GetLayerByIndex(BOARD_PTR, j, targetLayer_PTR) != 1){
-                qDebug() << "获取层指针失败";
-                return -1;
-            }
-            // 获取层的类型
-            int targetLayerType = -1;
-            if(tools::initsdk().vSDK_Layer_GetLayerType(targetLayer_PTR, targetLayerType) != 1)
-            {
-                qDebug() <<  "当前层的类型是" << targetLayerType;
-            }
-            if(targetLayerType == 7)
-            {
-                // 当前Layer为SP层
-                // 获取当前层所在的面
-                int targetLayerSide = -1;
-                if(tools::initsdk().vSDK_Layer_GetLayerSide(targetLayer_PTR, targetLayerSide) == 1)
-                {
-                    // Top面
-                    qDebug() << "当前层的面是" << targetLayerSide;
-                    // 记录Top面的ID
-                    if(tools::initsdk().vSDK_Layer_GetLayerID(targetLayer_PTR, targetLayerID_Top) != 1){
-                        qDebug() << "获取Top面ID失败";
-                        return -1;
-                    }
-                }
-                else if(targetLayerSide == 3)
-                {
-                    // Bottom面
-                    qDebug() << "当前层的面是" << targetLayerSide;
-                    // 记录Bottom面的ID
-                    if(tools::initsdk().vSDK_Layer_GetLayerID(targetLayer_PTR, targetLayerID_Bottom) != 1){
-                        qDebug() << "获取Bottom面ID失败";
-                        return -1;
-                    }
-                }
-                if(targetLayerSide != -1 && targetLayerSide != -1)
-                {
-                    // TopSP层和BottomSP层获取到后退出循环
-                    break;
-                }
-            }
-        }
     }
     // 加载层数据
     tools::initsdk().vSDK_Layer_LoadLayerByLayerID(BOARD_PTR, targetLayerID_Top);
@@ -147,6 +149,7 @@ int logic::run()
     int ShapeCollisionResult_Num = -1;
     // 计算碰撞结果的数量
     tools::initsdk().vSDK_ShapeConter_GetTouch(Top_ShapeConter_PTR, Bottom_ShapeConter_PTR, OBJ_to_OBJDIS_List_PTR, ShapeCollisionResult_Num);
+    qDebug() << "碰撞结果的数量:" << ShapeCollisionResult_Num;
     // 获取碰撞结果
     for(int i = 0; i < ShapeCollisionResult_Num; ++i)
     {
@@ -162,6 +165,8 @@ int logic::run()
         // 将碰撞结果输出到终端
         qDebug() << "碰撞" << "ObjID_TOP:" << ObjID_TOP << "ObjID_BOTTOM:" << ObjID_BOTTOM;
     }
+
+    qDebug() << "计算完毕.释放内存";
     // 释放OBJ_to_OBJDIS_List_PTR
     tools::initsdk().vSDK_Delete_ShapeConter(Top_ShapeConter_PTR);
     tools::initsdk().vSDK_Delete_ShapeConter(Bottom_ShapeConter_PTR);
@@ -397,4 +402,3 @@ int logic::Add_Rectangle(double CenterX, double CenterY, double Length, double W
     // 返回新增图形的ObjectID
     return layerObjectId;
 }
-
