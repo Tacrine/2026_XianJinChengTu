@@ -38,8 +38,45 @@ int logic::run()
     tools::initsdk().vSDK_Board_GetPartListCount(BOARD_PTR, PartCount);
     qDebug() << "元器件数量:" << PartCount;
 
+    // 手动创建新层和重叠的图形，模拟重叠的情况
+    tools::initsdk().vSDK_Board_DeleteLayer(BOARD_PTR, "Hello"); // 删除Board上名为hello的层
+    int layerID = -1;
+    if (tools::board_createLayer(BOARD_PTR, layerID, "Hello") == 1) // 在board上创建名为Hello的层，并给layerID赋值
+    qDebug() << "创建新层成功";
+
+    if (tools::initsdk().vSDK_Board_UpdateLayerConfigFile(PCB_PTR, true) == 1) // 新增层后,刷新Pcb中的层配置文件,true表示有新增层
+        qDebug() << "刷新Pcb中的层配置文件成功";
+
+    // D码
+    int DcodeCount = -1;    // 记录Dcode的个数
+    void* DcodeTable_PTR = nullptr;      // D码表指针
+    if(tools::initsdk().vSDK_Layer_GetDcodeCountByLayerId(BOARD_PTR, layerID, DcodeCount, DcodeTable_PTR) == 1)
+        qDebug() << "根据层ID获取对应的D码表指针和D码个数成功";
+
+    // 向指定的层上添加圆形
+    int circle1Id = logic::Add_Circle(0, 0, 3, true, true, layerID, DcodeCount, DcodeTable_PTR);
+    if(circle1Id > 0)
+        qDebug() << "添加圆形1成功，ObjectID:" << circle1Id;
+    else
+        qDebug() << "添加圆形1失败，返回值:" << circle1Id;
+
+    int circle2Id = logic::Add_Circle(0, 2, 3, true, true, layerID, DcodeCount, DcodeTable_PTR);
+    if(circle2Id > 0)
+        qDebug() << "添加圆形2成功，ObjectID:" << circle2Id;
+    else
+        qDebug() << "添加圆形2失败，返回值:" << circle2Id;
+
+    // 保存层数据，确保添加的图形被写入
+    if(tools::initsdk().vSDK_Board_SaveLayer(BOARD_PTR, layerID) == 1)
+    {
+        tools::initsdk().vSDK_Board_UpdateLayerConfigFile(PCB_PTR, true);
+        qDebug() << "保存层数据成功";
+    }
+    else
+        qDebug() << "保存层数据失败";
+
     // 记录目标层的ID
-    int targetLayerID_Top = -1, targetLayerID_Bottom = -1;
+    int targetLayerID_Hello = -1;
 
     // 获取BOARD中层的数量
     int LayerCount = -1;
@@ -49,8 +86,8 @@ int logic::run()
     }
     qDebug() << "BOARD中层的数量:" << LayerCount;
 
-    // 遍历所有层，获取Top和Bottom SP层
-    qDebug() << "开始遍历所有层，以获取Top SP和Bottom SP层";
+    // 遍历所有层，获取Hello层
+    qDebug() << "开始遍历所有层，以获取Hello层";
     for(int j = 0; j < LayerCount; ++j)
     {
         // 获取层的指针
@@ -59,119 +96,218 @@ int logic::run()
             qDebug() << "获取层指针失败";
             return -1;
         }
-        // 获取层的类型
-        int targetLayerType = -1;
-        tools::initsdk().vSDK_Layer_GetLayerType(targetLayer_PTR, targetLayerType);
-        qDebug() <<  "当前层的类型是" << targetLayerType;
-        if(targetLayerType == 7)
+        // 获取层的名称
+        char* targetLayerName = nullptr;
+        tools::initsdk().vSDK_Layer_GetLayerName(targetLayer_PTR, targetLayerName);
+        //qDebug() <<  "当前层的名称是" << targetLayerName;
+        // 检查当前层是否为Target层
+        if (QString(targetLayerName) == "Hello") 
         {
-            // 当前Layer为SP层
-            // 获取当前层所在的面
-            int targetLayerSide = -1;
-            tools::initsdk().vSDK_Layer_GetLayerSide(targetLayer_PTR, targetLayerSide);
-            if(targetLayerSide == 1)
-            {
-                // Top面
-                qDebug() << "当前层的面是" << targetLayerSide;
-                // 记录Top面的ID
-                if(tools::initsdk().vSDK_Layer_GetLayerID(targetLayer_PTR, targetLayerID_Top) != 1){
-                    qDebug() << "获取Top面ID失败";
-                    return -1;
-                }
+            if(tools::initsdk().vSDK_Layer_GetLayerID(targetLayer_PTR, targetLayerID_Hello) != 1){
+                qDebug() << "获取Hello层ID失败";
+                return -1;
             }
-            else if(targetLayerSide == 3)
-            {
-                // Bottom面
-                qDebug() << "当前层的面是" << targetLayerSide;
-                // 记录Bottom面的ID
-                if(tools::initsdk().vSDK_Layer_GetLayerID(targetLayer_PTR, targetLayerID_Bottom) != 1){
-                    qDebug() << "获取Bottom面ID失败";
-                    return -1;
-                }
-            }
-            if((targetLayerID_Top != -1) && (targetLayerID_Bottom != -1))
-            {
-                // TopSP层和BottomSP层获取到后退出循环
-                qDebug() << "获取到Top的ID:" << targetLayerID_Top << "Bottom的ID:" << targetLayerID_Bottom;
-                break;
-            }
+            qDebug() << "找到Hello层，ID:" << targetLayerID_Hello;
+            break; // 找到后退出循环
         }
     }
 
-    // 遍历获取所有元器件的外形数据
-    for(int i = 0; i < PartCount; ++i)
-    {
-        //获取元件指针
-        void* Part_PTR = nullptr;
-        tools::initsdk().vSDK_Board_GetPartByIndex(BOARD_PTR, i, Part_PTR);
-
-        //获取元件ID
-        int PartID = -1;
-        tools::initsdk().vSDK_Pin_GetPinID(Part_PTR, PartID);
-
-        //获取元件的封装形状
-        void* PackageShapes_PTR = nullptr;
-        tools::initsdk().vSDK_Board_Part_GetPackageShapesByID(BOARD_PTR, PartID, PackageShapes_PTR);
-        // 获取封装形状中外框Shape的数量
-        int ShapeCount = -1;
-        tools::initsdk().vSDK_PackageShapes_GetOutlineShapeCount(PackageShapes_PTR, ShapeCount);
-    }
+    // 使用创建层时返回的layerID，确保与添加圆形时使用的ID一致
+    qDebug() << "使用层ID:" << layerID << "(创建时返回)";
+    
     // 加载层数据
-    tools::initsdk().vSDK_Layer_LoadLayerByLayerID(BOARD_PTR, targetLayerID_Top);
-    tools::initsdk().vSDK_Layer_LoadLayerByLayerID(BOARD_PTR, targetLayerID_Bottom);
+    tools::initsdk().vSDK_Layer_LoadLayerByLayerID(BOARD_PTR, layerID);
 
     // 获取层上对象的数量
-    int Top_ObjectCount = -1, Bottom_ObjectCount = -1;
-    tools::initsdk().vSDK_Layer_GetLayerObjectCount(BOARD_PTR, targetLayerID_Top, Top_ObjectCount);
-    qDebug() << "Top层上对象的数量:" << Top_ObjectCount;
-    tools::initsdk().vSDK_Layer_GetLayerObjectCount(BOARD_PTR, targetLayerID_Bottom, Bottom_ObjectCount);
-    qDebug() << "Bottom层上对象的数量:" << Bottom_ObjectCount;
+    int targetLayer_ObjectCount = -1;
+    tools::initsdk().vSDK_Layer_GetLayerObjectCount(BOARD_PTR, layerID, targetLayer_ObjectCount);
+    qDebug() << "targetLayer层上对象的数量:" << targetLayer_ObjectCount;    
     
     // 初始化ShapeConter指针,用于存储层上对象的信息
-    void* Top_ShapeConter_PTR = nullptr,*Bottom_ShapeConter_PTR = nullptr;
-    tools::initsdk().vSDK_CreateShapeConter(Top_ShapeConter_PTR);
-    tools::initsdk().vSDK_CreateShapeConter(Bottom_ShapeConter_PTR);
+    void* targetLayer_ShapeConter1_PTR = nullptr, *targetLayer_ShapeConter2_PTR = nullptr;
+    tools::initsdk().vSDK_CreateShapeConter(targetLayer_ShapeConter1_PTR);
+    tools::initsdk().vSDK_CreateShapeConter(targetLayer_ShapeConter2_PTR);
 
-    // 层上对象的图形数据存入SpaceConter中
-    for(int i = 0; i < Top_ObjectCount; ++i)
+    // targetLayer层上对象的图形数据存入ShapeConter中
+    // 先将所有对象加入ShapeConter，然后从中筛选目标圆形
+    void* tempShapeConter_PTR = nullptr;
+    tools::initsdk().vSDK_CreateShapeConter(tempShapeConter_PTR);
+    
+    for(int i = 0; i < targetLayer_ObjectCount; ++i)
     {
-        tools::initsdk().vSDK_Layer_GetLayerObjectToShapeConter(BOARD_PTR, 1, i + 1, targetLayerID_Top, i + 1, 0, Top_ShapeConter_PTR);
+        qDebug() << "将对象" << i << "加入临时ShapeConter...";
+        int addResult = tools::initsdk().vSDK_Layer_GetLayerObjectToShapeConter(BOARD_PTR, 1, i + 1, layerID, i + 1, 0, tempShapeConter_PTR);
+        qDebug() << "对象" << i << "加入临时ShapeConter结果:" << addResult;
     }
-    for(int i = 0; i < Bottom_ObjectCount; ++i)
+    
+    // 获取临时ShapeConter中的Shape数量
+    int tempShapeCount = 0;
+    tools::initsdk().vSDK_ShapeConter_GetShapeCount(tempShapeConter_PTR, tempShapeCount);
+    qDebug() << "临时ShapeConter中Shape数量:" << tempShapeCount;
+    
+    // 遍历临时ShapeConter，筛选目标圆形
+    for(int i = 0; i < tempShapeCount; ++i)
     {
-        tools::initsdk().vSDK_Layer_GetLayerObjectToShapeConter(BOARD_PTR, 1, i + 1, targetLayerID_Bottom, i + 1, 0, Bottom_ShapeConter_PTR);
+        void* shape_PTR = nullptr;
+        int getResult = tools::initsdk().vSDK_ShapeConter_GetShapeByIndex(tempShapeConter_PTR, i, shape_PTR);
+        qDebug() << "获取Shape" << i << "结果:" << getResult << "指针:" << shape_PTR;
+        
+        if(getResult != 1 || shape_PTR == nullptr) {
+            qDebug() << "获取Shape失败，索引:" << i;
+            continue;
+        }
+        
+        // 尝试提取圆形数据
+        double circleX = 0, circleY = 0, circleDiameter = 0;
+        bool positiveNegative = false, filled = false;
+        int isCircle = tools::initsdk().vSDK_Shape_GetShapeDataByCircle(shape_PTR, circleX, circleY, circleDiameter, positiveNegative, filled);
+        qDebug() << "Shape" << i << "圆形判断结果:" << isCircle << "圆心(" << circleX << "," << circleY << ") 直径:" << circleDiameter;
+        
+        if(isCircle == 1 && circleX == 0 && circleY == 0 && circleDiameter == 3) {
+            qDebug() << "Shape" << i << "是目标圆形1，加入ShapeConter1";
+            // 将Shape加入ShapeConter1，ID使用i+1
+            tools::initsdk().vSDK_ShapeConter_AddShape(targetLayer_ShapeConter1_PTR, i + 1, shape_PTR);
+        }
+        else if (isCircle == 1 && circleX == 0 && circleY == 2 && circleDiameter == 3) {
+            qDebug() << "Shape" << i << "是目标圆形2，加入ShapeConter2";
+            // 将Shape加入ShapeConter2，ID使用i+1
+            tools::initsdk().vSDK_ShapeConter_AddShape(targetLayer_ShapeConter2_PTR, i + 1, shape_PTR);
+        }
+        else {
+            qDebug() << "Shape" << i << "不是目标圆形，跳过";
+        }
     }
+    
+    //TODO: 新建CustomLayer层，将裁剪完毕的图形加入CustomLayer层
 
-    // 初始化记录碰撞结果的数组OBJ_to_OBJDIS_List
-    void* OBJ_to_OBJDIS_List_PTR = nullptr;
-    tools::initsdk().vSDK_Create_CALC_OBJTOOBJ_DIS_List(OBJ_to_OBJDIS_List_PTR);
-    // 记录碰撞结果的数量
-    int ShapeCollisionResult_Num = -1;
-    // 计算碰撞结果的数量
-    tools::initsdk().vSDK_ShapeConter_GetTouch(Top_ShapeConter_PTR, Bottom_ShapeConter_PTR, OBJ_to_OBJDIS_List_PTR, ShapeCollisionResult_Num);
-    qDebug() << "碰撞结果的数量:" << ShapeCollisionResult_Num;
-    // 获取碰撞结果
-    for(int i = 0; i < ShapeCollisionResult_Num; ++i)
+    // 图形裁剪
+    void* ShapeCutConter_Result_PTR = nullptr;
+    tools::initsdk().vSDK_CreateShapeConter(ShapeCutConter_Result_PTR);
+    tools::initsdk().vSDK_ShapeConter_GetCUT(targetLayer_ShapeConter1_PTR, targetLayer_ShapeConter2_PTR, ShapeCutConter_Result_PTR);
+    // 获取裁剪结果的数量
+    int ShapeCut_Result_Num = -1;
+    tools::initsdk().vSDK_ShapeConter_GetShapeCount(ShapeCutConter_Result_PTR, ShapeCut_Result_Num);
+    qDebug() << "裁剪结果的数量:" << ShapeCut_Result_Num;
+    // 遍历Shape数量，获取每一个Shape
+    for(int i = 0; i < ShapeCut_Result_Num; ++i)
     {
-        // 碰撞图形在各自ShapeConter中的序号
-        // 其中Aobj对应的图形来自Bottom_ShapeConter_PTR，Bobj对应的图形来自Top_ShapeConter_PTR
-        int Aobj = -1, Bobj = -1;
-        // 碰撞图形的中心点坐标和这两个图形的距离
-        // 其中Axmindis，Aymindis对应Aobj，Bxmindis，Bymindis对应Bobj
-        double Axmindis = 0, Aymindis = 0, Bxmindis = 0, Bymindis = 0, Dis = 0;
-        tools::initsdk().vSDK_CALC_OBJTOOBJ_DIS_List_GetValueByIndex(OBJ_to_OBJDIS_List_PTR, i, Aobj, Axmindis, Aymindis, Bobj, Bxmindis, Bymindis, Dis);
-        // 获取相碰对象的ObjectID
-        int ObjID_TOP = Bobj, ObjID_BOTTOM = Aobj;
-        // 将碰撞结果输出到终端
-        qDebug() << "碰撞" << "ObjID_TOP:" << ObjID_TOP << "ObjID_BOTTOM:" << ObjID_BOTTOM;
+        void* Shape_PTR = nullptr;
+        // 获取Shape指针
+        tools::initsdk().vSDK_ShapeConter_GetShapeByIndex(ShapeCutConter_Result_PTR, i, Shape_PTR);
+        // 添加解析Shape的代码
+        char* ShapeType = nullptr;
+        tools::initsdk().vSDK_Shape_GetShapeType(Shape_PTR, ShapeType);
+        qDebug() << "当前Shape的类型是" << ShapeType;
+
+        //TODO: 解析Shape类型然后根据不同类型绘制图像; 并加入CustomLayer层
+
+        // Shape指针清理
+        tools::initsdk().vSDK_Shape_DestroyShape(Shape_PTR);
     }
 
     qDebug() << "计算完毕.释放内存";
-    // 释放OBJ_to_OBJDIS_List_PTR
-    tools::initsdk().vSDK_Delete_ShapeConter(Top_ShapeConter_PTR);
-    tools::initsdk().vSDK_Delete_ShapeConter(Bottom_ShapeConter_PTR);
-    // 释放OBJ_to_OBJDIS_List_PTR
-    tools::initsdk().vSDK_Delete_CALC_OBJTOOBJ_DIS_List(OBJ_to_OBJDIS_List_PTR);
-
+    // 注意：先释放目标ShapeConter，最后释放临时ShapeConter（因为目标ShapeConter中的Shape指针来自临时ShapeConter）
+    tools::initsdk().vSDK_Delete_ShapeConter(targetLayer_ShapeConter1_PTR);
+    tools::initsdk().vSDK_Delete_ShapeConter(targetLayer_ShapeConter2_PTR);
+    tools::initsdk().vSDK_Delete_ShapeConter(ShapeCutConter_Result_PTR);
+    tools::initsdk().vSDK_Delete_ShapeConter(tempShapeConter_PTR);
     return 0;
+}
+
+int logic::Add_Circle(double circleX, double circleY, double circleDiameter, bool circleFilled,
+    bool circlePositiveNegative, int layerId, int DcodeCount, void *DcodeTable)
+{
+    // 记录层上新增图形的ObjectID
+    int layerObjectId = -1;
+    // 记录新增的D码
+    void* DcodeTable_PTR = nullptr;
+    // 记录D码ID
+    int DcodeID = -1;
+
+    // 记录新生成的圆形shape的指针
+    void *circleShape = nullptr;
+    /* 生成圆形shape
+    * 参数依次为:圆心X轴坐标,圆心Y轴坐标,圆形直径,图形是正片还是负片(true为正片),图形是否填充(true为填充),生成的图形shape指针
+    */
+    tools::initsdk().vSDK_Shape_CreateShapeByCircle(circleX, circleY, circleDiameter, circlePositiveNegative, circleFilled, circleShape);
+    
+    // 若D码为空
+    if (DcodeCount == 0) 
+    {
+        // 生成新的D码
+        // 生成D码的名称,并将数据类型转换为char*
+        QString DcodeNametemp = "Circle" + QString::number(circleDiameter);
+        QByteArray temp = DcodeNametemp.toUtf8();
+        char* DcodeName = temp.data();
+        qDebug() << "[Add_Circle] 创建新D码，名称:" << DcodeNametemp << "层ID:" << layerId;
+        // 用于生成D码的shape
+        void* outShape = nullptr;
+        /* 在D码表中生成新的D码
+        * 参数依次为:D码表指针,新增的D码的名称,D码的别名,生成的D码指针
+        */
+        tools::initsdk().vSDK_Dcode_CreateDcode(DcodeTable, DcodeName, DcodeName, DcodeTable_PTR);
+        /* 将shape进行变化
+        * 参数依次为:原始shape的指针,镜像操作(0--不镜像,1--上下镜像,2--左右镜像),旋转角度,X轴偏移,Y轴偏移,变化后的shape指针
+        */
+        tools::initsdk().vSDK_Shape_Transform(circleShape, 0, 0, - circleX, - circleY, outShape);
+        /* 向D码中加入shape
+        * 参数依次为:D码表指针,D码指针,shape指针
+        */
+        tools::initsdk().vSDK_Dcode_AddDcodeShape(DcodeTable, DcodeTable_PTR, outShape);
+        /* 新建的D码图形添加完成后,获取D码的ID
+        * 参数依次为:D码表指针,D码指针,D码ID
+        */
+        tools::initsdk().vSDK_Dcode_AddDcodeEnd(DcodeTable, DcodeTable_PTR, DcodeID);
+    } else 
+    {
+        /* D码表不为空,获取此圆形图形是否已经存在对应的D码
+        * 参数依次为:D码表指针,圆心X轴坐标,圆心Y轴指针,圆形直径,D码ID
+        */
+        int findResult = tools::initsdk().vSDK_DcodeTable_FindRoundDcodeIDBySize(DcodeTable, 0, 0, circleDiameter, DcodeID);
+        if(findResult == 1 && DcodeID > 0) {
+            qDebug() << "[Add_Circle] 找到已有D码，DcodeID:" << DcodeID;
+        } else {
+            qDebug() << "[Add_Circle] 未找到对应D码，创建新D码，findResult:" << findResult << "DcodeID:" << DcodeID;
+            // 若不存在对应的D码，生成新的D码
+            // 生成D码的名称,并将数据类型转换为char*
+            QString DcodeNametemp = "Circle" + QString::number(circleDiameter);
+            QByteArray temp = DcodeNametemp.toUtf8();
+            char* DcodeName = temp.data();
+            // 用于生成D码的shape
+            void *outShape = nullptr;
+            /* 在D码表中生成新的D码
+            * 参数依次为:D码表指针,新增的D码的名称,D码的别名,生成的D码指针
+            */
+            tools::initsdk().vSDK_Dcode_CreateDcode(DcodeTable, DcodeName, "1", DcodeTable_PTR);
+            /* 将shape进行变化
+            * 参数依次为:原始shape的指针,镜像操作(0--不镜像,1--上下镜像,2--左右镜像),旋转角度,X轴偏移,Y轴偏移,变化后的shape指针
+            */
+            tools::initsdk().vSDK_Shape_Transform(circleShape, 0, 0, - circleX, - circleY, outShape);
+            /* 向D码中加入shape
+            * 参数依次为:D码表指针,D码指针,shape指针
+            */
+            tools::initsdk().vSDK_Dcode_AddDcodeShape(DcodeTable, DcodeTable_PTR, outShape);
+            /* 新建的D码图形添加完成后,获取D码的ID
+            * 参数依次为:D码表指针,D码指针,D码ID
+            */
+            tools::initsdk().vSDK_Dcode_AddDcodeEnd(DcodeTable, DcodeTable_PTR, DcodeID);
+        }
+    }
+    
+    qDebug() << "[Add_Circle] DcodeID=" << DcodeID << "准备添加到层" << layerId;
+    
+    /* 根据D码向层上添加图形
+    * 参数依次为:Board指针,层ID,NetID,镜像操作(0--不镜像,1--上下镜像,2--左右镜像),
+    * 旋转角度,D码ID,图形是正片还是负片(true为正片),图形添加位置X轴坐标,
+    * 图形添加位置Y轴坐标,新增图形的ObjectID
+    */
+    int addResult = tools::initsdk().vSDK_Layer_AddShapeByDcode(BOARD_PTR, layerId, 0, 0,
+                                  0, DcodeID, circlePositiveNegative, circleX,
+                                  circleY, layerObjectId);
+    qDebug() << "[Add_Circle] vSDK_Layer_AddShapeByDcode返回:" << addResult << "layerObjectId:" << layerObjectId;
+    
+    // 销毁圆形shape
+    tools::initsdk().vSDK_Shape_DestroyShape(circleShape);
+    // 返回新增图形的ObjectID
+    return layerObjectId;
 }

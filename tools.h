@@ -18,6 +18,8 @@ public:
     tools();
 
     static vSDK& initsdk();
+    
+    static int board_createLayer(void* Board, int& ilayerid, QString layername);
 };
 
 #endif // H
