@@ -1,4 +1,5 @@
 #include "logic.h"
+#include <QMap>
  
 logic::logic(QWidget* parent) {
     mainWidget = parent;
@@ -50,6 +51,117 @@ int logic::run()
             tools::initsdk().vSDK_Display_ReloadLayer(newLayerID, true);
         }
         tools::initsdk().vSDK_Display_Refresh();
+
+        //================= 遍历新层图形并计算每对最小距离 =================
+        // 1. 加载新层数据
+        tools::initsdk().vSDK_Layer_LoadLayerByLayerID(BOARD_PTR, newLayerID);
+
+        // 2. 获取层上对象数量
+        int objCount = 0;
+        if (tools::initsdk().vSDK_Layer_GetLayerObjectCount(BOARD_PTR, newLayerID, objCount) != 1)
+        {
+            qDebug() << "获取新层对象数量失败";
+            return -1;
+        }
+        qDebug() << "新层对象数量:" << objCount;
+
+        if (objCount < 2)
+        {
+            qDebug() << "层上图形数量不足2个，无法计算距离";
+        }
+        else
+        {
+            // 3. 获取层名称
+            void* layerPtr = nullptr;
+            char* layerNameCStr = nullptr;
+            tools::initsdk().vSDK_Board_GetLayerByID(BOARD_PTR, newLayerID, layerPtr);
+            tools::initsdk().vSDK_Layer_GetLayerName(layerPtr, layerNameCStr);
+            QString layerName = QString::fromUtf8(layerNameCStr);
+
+            // 4. 创建 ShapeConter，将所有对象加入
+            void* shapeConter = nullptr;
+            tools::initsdk().vSDK_CreateShapeConter(shapeConter);
+
+            for (int i = 0; i < objCount; ++i)
+            {
+                int iObjid = i + 1;          // 对象索引从1开始
+                int curData = iObjid;        // 编号，用于距离计算结果识别
+                tools::initsdk().vSDK_Layer_GetLayerObjectToShapeConter(
+                    BOARD_PTR, 1, curData, newLayerID, iObjid, 0, shapeConter);
+            }
+
+            // 5. 创建距离结果列表
+            void* disList = nullptr;
+            tools::initsdk().vSDK_Create_CALC_OBJTOOBJ_DIS_List(disList);
+
+            // 6. 计算距离，只获取 0 <= dis < 1.0 mm 的结果
+            int disCount = 0;
+            double dMin = 0.0;
+            double dMax = 1.0; // 小于1mm
+            tools::initsdk().vSDK_ShapeConter_GetDistance(
+                shapeConter, shapeConter, dMin, dMax, disList, disCount);
+            qDebug() << "距离小于1mm的原始结果数量:" << disCount;
+
+            // 7. 遍历结果，去重并保留每对的最小距离
+            QMap<QString, double> pairMinDis;
+            QMap<QString, int>    pairId1;
+            QMap<QString, int>    pairId2;
+            QMap<QString, double> pairAx;
+            QMap<QString, double> pairAy;
+            QMap<QString, double> pairBx;
+            QMap<QString, double> pairBy;
+
+            for (int i = 0; i < disCount; ++i)
+            {
+                int aobj = 0, bobj = 0;
+                double ax = 0, ay = 0, bx = 0, by = 0, dis = 0;
+                tools::initsdk().vSDK_CALC_OBJTOOBJ_DIS_List_GetValueByIndex(
+                    disList, i, aobj, ax, ay, bobj, bx, by, dis);
+
+                if (aobj == bobj) continue; // 跳过自身
+
+                int id1 = qMin(aobj, bobj);
+                int id2 = qMax(aobj, bobj);
+                QString key = QString("%1-%2").arg(id1).arg(id2);
+
+                if (!pairMinDis.contains(key) || dis < pairMinDis[key])
+                {
+                    pairMinDis[key] = dis;
+                    pairId1[key]    = id1;
+                    pairId2[key]    = id2;
+                    pairAx[key]     = ax;
+                    pairAy[key]     = ay;
+                    pairBx[key]     = bx;
+                    pairBy[key]     = by;
+                }
+            }
+
+            // 8. 输出结果（坐标和距离保留6位小数）
+            qDebug() << "========== 最小距离小于1mm的图形组 ==========";
+            for (auto it = pairMinDis.begin(); it != pairMinDis.end(); ++it)
+            {
+                const QString& key = it.key();
+                double dis = it.value();
+                int id1 = pairId1[key];
+                int id2 = pairId2[key];
+
+                QString axStr = QString::number(pairAx[key], 'f', 6);
+                QString ayStr = QString::number(pairAy[key], 'f', 6);
+                QString bxStr = QString::number(pairBx[key], 'f', 6);
+                QString byStr = QString::number(pairBy[key], 'f', 6);
+                QString disStr = QString::number(dis, 'f', 6);
+
+                QString line = QString("层名称:%1, 第一个图形ObjectID:%2, 坐标(%3,%4), "
+                                       "第二个图形ObjectID:%5, 坐标(%6,%7), 最小距离:%8")
+                                   .arg(layerName).arg(id1).arg(axStr).arg(ayStr)
+                                   .arg(id2).arg(bxStr).arg(byStr).arg(disStr);
+                qDebug().noquote() << line;
+            }
+
+            // 9. 清理
+            tools::initsdk().vSDK_Delete_CALC_OBJTOOBJ_DIS_List(disList);
+            tools::initsdk().vSDK_Delete_ShapeConter(shapeConter);
+        }
     }
     else
     {

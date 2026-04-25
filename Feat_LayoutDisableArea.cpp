@@ -3,7 +3,7 @@
 #include <QApplication>
 #include <QWidget>
 
-#include "Qt_AND_vSDK.h"
+#include "Feat_LayoutDisableArea.h"
 #include "logic.h"
 
 #if defined Q_OS_WIN32   //for win
