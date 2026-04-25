@@ -1,5 +1,9 @@
 #include "logic.h"
 #include <QMap>
+#include <QFile>
+#include <QFileInfo>
+#include <QTextStream>
+#include <QIODevice>
  
 logic::logic(QWidget* parent) {
     mainWidget = parent;
@@ -14,8 +18,6 @@ int logic::run()
         qDebug() << "初始化vSDK或获取Board信息失败";
         return -1;
     }
-    qDebug() << "当前Board层数:" << layerCount;
-
     // 弹出文件选择对话框，选择要导入的Gerber文件（如 task2.gbr）
     QString filePath = QFileDialog::getOpenFileName(mainWidget,
                                                     "选择Gerber文件",
@@ -26,8 +28,6 @@ int logic::run()
         qDebug() << "用户取消选择文件";
         return -1;
     }
-    qDebug() << "选择的Gerber文件:" << filePath;
-
     // 导入Gerber文件
     QString exePath = QApplication::applicationDirPath();
     int newLayerID = -1;
@@ -43,8 +43,6 @@ int logic::run()
 
     if (result == 1)
     {
-        qDebug() << "Gerber导入成功，新层ID:" << newLayerID;
-
         // 刷新层显示
         if (newLayerID >= 0)
         {
@@ -63,8 +61,6 @@ int logic::run()
             qDebug() << "获取新层对象数量失败";
             return -1;
         }
-        qDebug() << "新层对象数量:" << objCount;
-
         if (objCount < 2)
         {
             qDebug() << "层上图形数量不足2个，无法计算距离";
@@ -100,8 +96,6 @@ int logic::run()
             double dMax = 1.0; // 小于1mm
             tools::initsdk().vSDK_ShapeConter_GetDistance(
                 shapeConter, shapeConter, dMin, dMax, disList, disCount);
-            qDebug() << "距离小于1mm的原始结果数量:" << disCount;
-
             // 7. 遍历结果，去重并保留每对的最小距离
             QMap<QString, double> pairMinDis;
             QMap<QString, int>    pairId1;
@@ -136,8 +130,19 @@ int logic::run()
                 }
             }
 
-            // 8. 输出结果（坐标和距离保留6位小数）
-            qDebug() << "========== 最小距离小于1mm的图形组 ==========";
+            // 8. 输出结果（坐标和距离保留6位小数），同时写入CSV
+            QString csvPath = "F:/Downloads/2026_vayoInc/Feat_Dev/Qt_AND_vSDK/build/result.csv";
+            QFile::remove(csvPath);
+            QFile csvFile(csvPath);
+            bool csvOpened = csvFile.open(QIODevice::WriteOnly | QIODevice::Text);
+            QTextStream csvOut(&csvFile);
+            if (csvOpened)
+            {
+                csvOut.setCodec("UTF-8");
+                csvOut << "层名称,第一个图形ObjectID,第一个图形X坐标,第一个图形Y坐标,"
+                          "第二个图形ObjectID,第二个图形X坐标,第二个图形Y坐标,最小距离\n";
+            }
+
             for (auto it = pairMinDis.begin(); it != pairMinDis.end(); ++it)
             {
                 const QString& key = it.key();
@@ -156,6 +161,18 @@ int logic::run()
                                    .arg(layerName).arg(id1).arg(axStr).arg(ayStr)
                                    .arg(id2).arg(bxStr).arg(byStr).arg(disStr);
                 qDebug().noquote() << line;
+
+                if (csvOpened)
+                {
+                    csvOut << layerName << "," << id1 << "," << axStr << "," << ayStr << ","
+                           << id2 << "," << bxStr << "," << byStr << "," << disStr << "\n";
+                }
+            }
+
+            if (csvOpened)
+            {
+                csvFile.close();
+                qDebug() << "结果已写入CSV:" << csvPath;
             }
 
             // 9. 清理
