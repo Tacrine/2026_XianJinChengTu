@@ -39,14 +39,14 @@ DEFINES += QT_DEPRECATED_WARNINGS
 #DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000    # disables all the APIs deprecated before Qt 6.0.0
 
 SOURCES += \
-        Qt_AND_vSDK.cpp \
+        Feat_LayoutDisableArea.cpp \
         logic.cpp \
         vSDK.cpp \
         tools.cpp \
 
 HEADERS += \
-        Qt_AND_vSDK.h \
-        Qt_AND_vSDK.h \
+        Feat_LayoutDisableArea.h \
+        Feat_LayoutDisableArea_global.h \
         logic.h \
         tools.h \
         vSDK.h
@@ -66,4 +66,4 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 DESTDIR = $$quote(F:\VayoPro\DFX MetaLab)
 
 #修改:   dll动态库名(后期只需要修改动态库名)
-TARGET = Qt_AND_vSDK
+TARGET = Feat_LayoutDisableArea
