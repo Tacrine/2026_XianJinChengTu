@@ -178,7 +178,11 @@ int logic::run()
         }
     }
     
-    //TODO: 新建CustomLayer层，将裁剪完毕的图形加入CustomLayer层
+    // 新建CustomLayer层，将裁剪完毕的图形加入CustomLayer层
+    tools::initsdk().vSDK_Board_DeleteLayer(BOARD_PTR, "CustomLayer"); 
+    layerID = -1;
+    if (tools::board_createLayer(BOARD_PTR, layerID, "CustomLayer") == 1) // 在board上创建名为CustomLayer的层，并给layerID赋值
+    qDebug() << "创建新层成功";
 
     // 图形裁剪
     void* ShapeCutConter_Result_PTR = nullptr;
@@ -188,6 +192,12 @@ int logic::run()
     int ShapeCut_Result_Num = -1;
     tools::initsdk().vSDK_ShapeConter_GetShapeCount(ShapeCutConter_Result_PTR, ShapeCut_Result_Num);
     qDebug() << "裁剪结果的数量:" << ShapeCut_Result_Num;
+
+    // 获取CustomLayer层的D码表（用于添加Circle）
+    int customDcodeCount = 0;
+    void* customDcodeTable = nullptr;
+    tools::initsdk().vSDK_Layer_GetDcodeCountByLayerId(BOARD_PTR, layerID, customDcodeCount, customDcodeTable);
+
     // 遍历Shape数量，获取每一个Shape
     for(int i = 0; i < ShapeCut_Result_Num; ++i)
     {
@@ -199,13 +209,94 @@ int logic::run()
         tools::initsdk().vSDK_Shape_GetShapeType(Shape_PTR, ShapeType);
         qDebug() << "当前Shape的类型是" << ShapeType;
 
-        //TODO: 解析Shape类型然后根据不同类型绘制图像; 并加入CustomLayer层
-
+        // 解析Shape类型然后根据不同类型绘制图像; 并加入CustomLayer层
+        int customLayerObjectId = -1;
+        if (QString(ShapeType) == "Circle")
+        {
+            double circleX = 0, circleY = 0, circleDiameter = 0;
+            bool circlePositiveNegative = false, circleFilled = false;
+            int getResult = tools::initsdk().vSDK_Shape_GetShapeDataByCircle(Shape_PTR, circleX, circleY, circleDiameter, circlePositiveNegative, circleFilled);
+            if(getResult == 1) {
+                qDebug() << "解析到圆形: 圆心(" << circleX << "," << circleY << ") 直径:" << circleDiameter;
+                int circleId = Add_Circle(circleX, circleY, circleDiameter, circleFilled, circlePositiveNegative, layerID, customDcodeCount, customDcodeTable);
+                if(circleId > 0)
+                    qDebug() << "添加圆形到CustomLayer成功，ObjectID:" << circleId;
+                else
+                    qDebug() << "添加圆形到CustomLayer失败，返回值:" << circleId;
+            } else {
+                qDebug() << "获取圆形数据失败";
+            }
+        }
+        else if (QString(ShapeType) == "Line")
+        {
+            double startX = 0, startY = 0, endX = 0, endY = 0, lineLength = 0, lineWidth = 0;
+            bool isRectangle = false, linePositiveNegative = false, lineFilled = false;
+            int getResult = tools::initsdk().vSDK_Shape_GetShapeDataByLine(Shape_PTR, startX, startY, endX, endY, lineLength, lineWidth, isRectangle, linePositiveNegative, lineFilled);
+            if(getResult == 1) {
+                qDebug() << "解析到直线: 起点(" << startX << "," << startY << ") 终点(" << endX << "," << endY << ") 线宽:" << lineWidth;
+            } else {
+                qDebug() << "获取直线数据失败(可能为裁剪生成的特殊图形), 但仍尝试直接添加";
+            }
+            int addResult = tools::initsdk().vSDK_Layer_AddShapeByLine(BOARD_PTR, layerID, 0, Shape_PTR, customLayerObjectId);
+            if(addResult == 1)
+                qDebug() << "添加Line到CustomLayer成功，ObjectID:" << customLayerObjectId;
+            else
+                qDebug() << "添加Line到CustomLayer失败，返回值:" << addResult;
+        }
+        else if (QString(ShapeType) == "ContinuousLine")
+        {
+            void* arcOrPoints = nullptr;
+            int count = 0;
+            double lineLength = 0, lineWidth = 0;
+            bool isRectangle = false, clPositiveNegative = false, clFilled = false;
+            int getResult = tools::initsdk().vSDK_Shape_GetArcOrPointsByContinuousLine(Shape_PTR, arcOrPoints, count, lineLength, lineWidth, isRectangle, clPositiveNegative, clFilled);
+            if(getResult == 1) {
+                qDebug() << "解析到连续线: 弧段数:" << count << "线宽:" << lineWidth;
+            } else {
+                qDebug() << "获取连续线数据失败(可能为裁剪生成的特殊图形), 但仍尝试直接添加";
+            }
+            int addResult = tools::initsdk().vSDK_Layer_AddShapeByContinuousLine(BOARD_PTR, layerID, 0, Shape_PTR, customLayerObjectId);
+            if(addResult == 1)
+                qDebug() << "添加ContinuousLine到CustomLayer成功，ObjectID:" << customLayerObjectId;
+            else
+                qDebug() << "添加ContinuousLine到CustomLayer失败，返回值:" << addResult;
+        }
+        else if (QString(ShapeType) == "Polygon")
+        {
+            void* arcOrPoints = nullptr;
+            int count = 0;
+            bool polyPositiveNegative = false, polyFilled = false;
+            int getResult = tools::initsdk().vSDK_Shape_GetArcOrPointsByPolygon(Shape_PTR, arcOrPoints, count, polyPositiveNegative, polyFilled);
+            if(getResult == 1) {
+                qDebug() << "解析到多边形: 弧段数:" << count << "正片:" << polyPositiveNegative << "填充:" << polyFilled;
+            } else {
+                qDebug() << "获取多边形数据失败(可能为裁剪生成的特殊多边形), 但仍尝试直接添加";
+            }
+            int addResult = tools::initsdk().vSDK_Layer_AddShapeByPolygon(BOARD_PTR, layerID, 0, nullptr, Shape_PTR, customLayerObjectId);
+            if(addResult == 1)
+                qDebug() << "添加Polygon到CustomLayer成功，ObjectID:" << customLayerObjectId;
+            else
+                qDebug() << "添加Polygon到CustomLayer失败，返回值:" << addResult;
+        }
+        else
+        {
+            qDebug() << "暂不支持的Shape类型:" << ShapeType;
+        }
         // Shape指针清理
         tools::initsdk().vSDK_Shape_DestroyShape(Shape_PTR);
     }
 
     qDebug() << "计算完毕.释放内存";
+
+    // 保存CustomLayer层数据，确保添加的图形被写入
+    if(tools::initsdk().vSDK_Board_SaveLayer(BOARD_PTR, layerID) == 1)
+    {
+        tools::initsdk().vSDK_Board_UpdateLayerConfigFile(PCB_PTR, true);
+        qDebug() << "保存CustomLayer层数据成功";
+    }
+    else
+        qDebug() << "保存CustomLayer层数据失败";
+
     // 注意：先释放目标ShapeConter，最后释放临时ShapeConter（因为目标ShapeConter中的Shape指针来自临时ShapeConter）
     tools::initsdk().vSDK_Delete_ShapeConter(targetLayer_ShapeConter1_PTR);
     tools::initsdk().vSDK_Delete_ShapeConter(targetLayer_ShapeConter2_PTR);
