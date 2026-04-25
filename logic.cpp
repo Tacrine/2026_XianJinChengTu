@@ -1,5 +1,5 @@
 #include "logic.h"
-
+ 
 logic::logic(QWidget* parent) {
     mainWidget = parent;
 }
