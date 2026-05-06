@@ -6,242 +6,104 @@ logic::logic(QWidget* parent) {
 
 int logic::run()
 {
-//================以下部分是创建窗口-选择保存路径-输出job中元件信息=======================
-/*
-    // 打开选择文件保存路径窗口
-    QString filePath = QFileDialog::getSaveFileName(mainWidget, "Save File", "", "All Files (*);;Text Files (*.txt)");
-    if (filePath.isEmpty())
-    {
-        qDebug() << "用户取消选择文件路径";
+    // 初始化vSDK
+    QString exepath = QApplication::applicationDirPath();
+    if (tools::initsdk().vSDK_Init(exepath.toStdString().c_str()) != 1){
+        qDebug() << "vSDK初始化失败";
         return -1;
     }
 
-    int layerCount = -1;    // 记录层的个数
-    if(tools::GetBoardLayerCount(BOARD_PTR, JOB_PTR, PCB_PTR, layerCount) == 1) // 初始化vSDK并获取当前Board指针,Job指针,Pcb指针和层的个数
-        qDebug() << "获取Board层个数成功";
+    //============ 开启多选模式 ================
+    tools::initsdk().vSDK_Display_SetMulipleShapeButtonStatus(true);
 
-    int partCount = -1;     // 记录Part个数
-    if(tools::initsdk().vSDK_Board_GetPartListCount(BOARD_PTR, partCount) == 1) // 初始化vSDK并获取当前Board指针和Part个数
-        qDebug() << "获取Board Part个数成功";
+    // 获取并检查当前Job对象是否存在
+    if (tools::initsdk().vSDK_GetCurrentJob(JOB_PTR) != 1){
+        qDebug() << "获取当前Job对象失败";
+        return -1;
+    }
 
-    // 输出文本的第一行,信息依次为:元件名称,元件X轴坐标,元件Y轴坐标,元件角度,元件所在的面(T为Top面,B为Bottom面)
-    QString heading = "PartName     PartPosX     PartPoxY     PartAngle     LayerSide";
-    // 记录所有要输出至文本的字符串的容器
-    QStringList charDocker;
-    // 写入表头
-    charDocker.push_back(heading);
-    // 遍历获取到的元器件信息并写入
-    for (int i = 0; i < partCount; ++i)
+    // 获取并检查当前Pcb列表是否存在
+    int pcbCount = 0;
+    if (tools::initsdk().vSDK_Job_GetCurrentPcb(JOB_PTR, PCB_PTR) != 1){
+        qDebug() << "获取当前Pcb列表失败";
+        return -1;
+    }
+
+    // 获取并检查当前Board对象是否存在
+    if (tools::initsdk().vSDK_Pcb_GetBoard(PCB_PTR, BOARD_PTR) != 1){
+        qDebug() << "获取当前Board对象失败";
+        return -1;
+    }
+
+    // 获取元器件数量
+    int PartCount = -1;
+    tools::initsdk().vSDK_Board_GetPartListCount(BOARD_PTR, PartCount);
+    qDebug() << "元器件数量:" << PartCount;
+
+    //设置HighLight为不同类型，使得器件，引脚等多个对象可以高亮显示
+    int HightLightType = 4;
+    if(HightLightType == 1)
     {
-        void* Part_PTR = nullptr;    // 记录Part的指针
-        tools::initsdk().vSDK_Board_GetPartByIndex(BOARD_PTR, i, Part_PTR);
+        //高亮元件
+        tools::initsdk().vSDK_Display_UnHighlight2Parts();      // 清除之前高亮
+        // 设置选择模式为元件模式
+        tools::initsdk().vSDK_Display_SetSelectMode(2);
+        // 将要高亮元件的ID存入数组
+        // 设置元件ID号
+        int PartCount = 3;
+        int PartID[] = {1, 2, 3};
+        // 设置高亮颜色
+        vSDK::TAG_COLOR color;
+        color.tag_nBlue = 255;
+        color.tag_nGreen = 255;
+        color.tag_nRed = 255;
 
-        char* PartName_PTR = nullptr;    // 记录PartName的指针
-        double PartPos_X, PartPos_Y, PartAngle = 0;     // 记录元件坐标，方位角
-        int LayerSide = -1;      // 记录元件的正方面位置
-
-        tools::initsdk().vSDK_Part_GetPartName(Part_PTR, PartName_PTR);     // 获取Part的名称
-        tools::initsdk().vSDK_Part_GetPartPos(Part_PTR, PartPos_X, PartPos_Y);      // 获取Part的X，Y坐标
-        tools::initsdk().vSDK_Part_GetPartAngle(Part_PTR, PartAngle);      // 获取Part的方位角
-        tools::initsdk().vSDK_Part_GetLayerSide(Part_PTR, LayerSide);     // 获取Part所在的面
-
-        // 将获取到的信息转换为QString类型并按照要求格式化
-        QString partNameQstr = QString::fromUtf8(PartName_PTR);
-        QString partPosXQstr = QString::number(PartPos_X);
-        QString partPosYQstr = QString::number(PartPos_Y);
-        QString partAngleQstr = QString::number(PartAngle);
-        QString layerSideQString = (LayerSide == 1) ? "T" : "B";
-        // 将这一组的数据拼凑成字符串
-        QString line = partNameQstr + "   " + partPosXQstr + "   " + partPosYQstr + "   " + partAngleQstr + "   " + layerSideQString;
-        // 将这一行字符串写入容器中
-        charDocker.push_back(line);
-        // 打印这一行字符串以供调试
-        qDebug() << line;
+        tools::initsdk().vSDK_Display_Highlight2Parts(PartCount, PartID,
+                                                      color, true, color, true, color, true,
+                                                      color, true, color, true, color, true,
+                                                      color, true, color, true);
     }
-
-    // 在选择的路径处生成文件并打开
-    TxtFileWriter writer(filePath);
-    // 将信息存入文件
-    if (writer.writeLines(charDocker)) {
-        qDebug() << "成功写入文件:" << filePath;
-    } else {
-        qDebug() << "写入文件失败";
-    }
-*/
-
-//=====================以下内容是添加PCB并刷新显示的部分，刷新部分未实现==========================
-/*
-    int layerCount = -1;    // 记录层的个数
-    if(tools::GetBoardLayerCount(BOARD_PTR, JOB_PTR, PCB_PTR, layerCount) == 1) // 初始化vSDK并获取当前Board指针,Job指针,Pcb指针和层的个数
-        qDebug() << "获取Board层个数成功";
-
-
-    // 向Job中添加一个新的PCB
-    const char* newPcbName = "NewPCB";
-    void* newPCB = nullptr;
-    if(tools::initsdk().vSDK_Job_AddPcb(JOB_PTR, newPcbName, newPCB) == 1)   
-        qDebug() << "向Job中添加一个新的PCB成功";
-
-    qDebug() << "即将刷新";
-    //tools::initsdk().vSDK_Display_AddPcbContext();    // 用于添加PCB上下文
-    //qDebug() << "刷新vSDK_Display_AddPcbContext";
-
-    // 保存原始PCB指针用于更新
-    void* Pcb[2] = { PCB_PTR, newPCB };
-
-    // 先刷新Job
-    tools::initsdk().vSDK_UpdateVayoAfterAddPcbs(JOB_PTR, Pcb, 2);
-    qDebug() << "刷新vSDK_UpdateVayoAfterAddPcbs";
-
-    // 刷新显示
-    tools::initsdk().vSDK_Display_Refresh();    // 用于绘制图像后刷新
-    qDebug() << "刷新vSDK_Display_Refresh";
-
-    // 保存Job以使更改生效
-    tools::initsdk().vSDK_SaveJob();
-
-*/
-/*
-//=========================以下部分是添加图像部分=========================
-    int layerCount = -1, layerID = -1;
-
-    if (tools::GetBoardLayerCount(BOARD_PTR, JOB_PTR, PCB_PTR, layerCount) == 1)
-        qDebug() << "获取Board层个数成功";
-
-    tools::initsdk().vSDK_Board_DeleteLayer(BOARD_PTR, "Hello"); // 删除Board上名为hello的层，layerID为新增的层的ID
-
-    if (tools::board_createLayer(BOARD_PTR, layerID, "Hello") == 1) // 在board上创建名为Hello的层，并给layerID赋值
-        qDebug() << "创建新层成功";
-
-    if (tools::initsdk().vSDK_Board_UpdateLayerConfigFile(PCB_PTR, true) == 1) // 新增层后,刷新Pcb中的层配置文件,true表示有新增层
-        qDebug() << "刷新Pcb中的层配置文件成功";
-
-    // D码
-    int DcodeCount = -1;    // 记录Dcode的个数
-    void* DcodeTable_PTR = nullptr;      // D码表指针
-    if(tools::initsdk().vSDK_Layer_GetDcodeCountByLayerId(BOARD_PTR, layerID, DcodeCount, DcodeTable_PTR) == 1)
-        qDebug() << "根据层ID获取对应的D码表指针和D码个数成功";
-
-    // 向指定的层上添加圆形
-    if(logic::Add_Circle(0, 0, 5, true, true, layerID, DcodeCount, DcodeTable_PTR) == 1)
-        qDebug() << "添加圆形成功";
-
-    // 向指定的层上添加矩形
-    //if (logic::Add_Rectangle(10, 2, 6, 4, true, true, layerID, DcodeCount, DcodeTable_PTR) == 1)
-    //    qDebug() << "添加矩形成功";
-    int result = logic::Add_Rectangle(10, 2, 6, 4, true, true, layerID, DcodeCount, DcodeTable_PTR);
-        qDebug() << "添加矩形结果:" << result;
-*/
-/*
-//=========================以下部分是添加线段部分=========================
-    int layerCount = -1, layerID = -1;
-
-    if (tools::GetBoardLayerCount(BOARD_PTR, JOB_PTR, PCB_PTR, layerCount) == 1)
-        qDebug() << "获取Board层个数成功";
-
-    tools::initsdk().vSDK_Board_DeleteLayer(BOARD_PTR, "Hello"); // 删除Board上名为hello的层，layerID为新增的层的ID
-
-    if (tools::board_createLayer(BOARD_PTR, layerID, "Hello") == 1) // 在board上创建名为Hello的层，并给layerID赋值
-        qDebug() << "创建新层成功";
-
-    if (tools::initsdk().vSDK_Board_UpdateLayerConfigFile(PCB_PTR, true) == 1) // 新增层后,刷新Pcb中的层配置文件,true表示有新增层
-        qDebug() << "刷新Pcb中的层配置文件成功";
-
-    // 向层上添加线段
-    // shape指针,记录待添加的线段shape
-    void *lineShape = nullptr;
-    // 记录线段图形的ObjectID
-    int lineLayerObjectID = -1;
-    //生成线段shape
-    //参数依次为:线段起点X轴坐标,线段起点Y轴坐标,线段终点X轴坐标,线段终点Y轴坐标,
-    //线长(矩形线头使用),线宽(矩形线头使用),是否为矩形线头(false则为圆形线头),图形为正片还是负片(true为正片),
-    //图形是否填充(true为填充),生成的shape指针.
-    if (tools::initsdk().vSDK_Shape_CreateShapeByLine(20, 0, 20, 20, 0.01, 0.01, false, true, true, lineShape) == 1)
-        qDebug() << "生成线段shape成功";
-    //将生成的线段shape添加至层上
-    //参数依次为:Board指针,层ID,NetID,shape指针,新增图形对应的ObjectID
-    if (tools::initsdk().vSDK_Layer_AddShapeByLine(BOARD_PTR, layerID, 0, lineShape, lineLayerObjectID) == 1)
-        qDebug() << "添加线段成功";
-    // 销毁线段shape指针
-    tools::initsdk().vSDK_Shape_DestroyShape(lineShape);
-
-
-    // 向层上添加弧形
-    // shape指针,记录待添加的弧形shape
-    void* arcShape = nullptr;
-    // 记录弧形的ObjectID
-    int arcLayerObjectID = -1;
-    //生成弧形shape
-    //参数依次为:弧形圆心X轴坐标,弧形圆心Y轴坐标,弧形半径,起始弧度,
-    //旋转弧度,线长(矩形线头使用),线宽(矩形线头使用),是否为矩形线头(false则为圆形线头),
-    //图形为正片还是负片(true为正片),图形是否填充(true为填充),生成的shape指针.
-    if (tools::initsdk().vSDK_Shape_CreateShapeByArc(1, -10, 5, 0, M_PI, 0.01, 0.01, true, true, true, arcShape) == 1)
-        qDebug() << "生成弧形shape成功";
-    //将生成的弧形shape添加至层上
-    //参数依次为:Board指针,层ID,NetID,shape指针,新增图形对应的ObjectID
-    if (tools::initsdk().vSDK_Layer_AddShapeByArc(BOARD_PTR, layerID, 0, arcShape, arcLayerObjectID) == 1)
-        qDebug() << "添加弧形成功";
-    // 销毁弧形shape指针
-    tools::initsdk().vSDK_Shape_DestroyShape(arcShape);
-
-
-    // 向层上添加多边形
-    // shape指针,记录待添加的多边形shape
-    void *ploygonShape = nullptr;
-    // 记录多边形的ObjectID
-    int ploygonLayerObjectID = -1;
-    // ArcOrPoint指针,记录待生成的多边形的每一个点
-    void *iArcOrPoint = nullptr;
-    // 记录多边形点的个数
-    int pointCount = -1;
-    // 初始化ArcOrPoint
-    tools::initsdk().vSDK_Shape_CreateArcOrPoints(iArcOrPoint);
-    // 记录弧点半径
-    double Radius = 0;
-    // 记录弧点起始弧度
-    double StartAngle = 0;
-    // 记录弧点旋转弧度
-    double AngleRotate = 0;
-    // 记录图形是正片还是负片(true为正片)
-    bool PositiveNegative = true;
-    // 记录图形是否填充(true为填充)
-    bool Filled = true;
-    //向ArcOrPoint中添加多边形的顶点
-    // 参数依次为:ArcOrPoint指针,顶点X轴坐标(或弧点圆心X轴坐标),顶点Y轴坐标(或弧点圆心Y轴坐标),弧点半径,弧点起始弧度,弧点旋转弧度,点的个数
-    //
-    tools::initsdk().vSDK_Shape_AddArcOrPoint(iArcOrPoint, 10, -2, Radius, StartAngle, AngleRotate, pointCount);
-    tools::initsdk().vSDK_Shape_AddArcOrPoint(iArcOrPoint, 12, -2, Radius, StartAngle, AngleRotate, pointCount);
-    tools::initsdk().vSDK_Shape_AddArcOrPoint(iArcOrPoint, 14, -4, Radius, StartAngle, AngleRotate, pointCount);
-    tools::initsdk().vSDK_Shape_AddArcOrPoint(iArcOrPoint, 12, -6, Radius, StartAngle, AngleRotate, pointCount);
-    tools::initsdk().vSDK_Shape_AddArcOrPoint(iArcOrPoint, 10, -6, Radius, StartAngle, AngleRotate, pointCount);
-    tools::initsdk().vSDK_Shape_AddArcOrPoint(iArcOrPoint, 8, -4, Radius, StartAngle, AngleRotate, pointCount);
-    // 根据ArcOrPoint中的点生成多边形shape
-    // 参数依次为:ArcOrPoint指针,点的个数,图形是正片还是负片(true为正片),图形是否填充(true为填充),生成的图形shape指针
-    //
-    tools::initsdk().vSDK_Shape_CreateShapeByPolygon(iArcOrPoint, pointCount, PositiveNegative, Filled, ploygonShape);
-    // 将生成的弧形shape添加至层上
-    // 参数依次为:Board指针,层ID,NetID,是否为嵌套多边形(不是则传nullptr),shape指针,新增图形对应的ObjectID
-    //
-    if(tools::initsdk().vSDK_Layer_AddShapeByPolygon(BOARD_PTR, layerID, 0, nullptr, ploygonShape, ploygonLayerObjectID))
+    else if (HightLightType ==3)
     {
-        // 添加成功后的处理
-        qDebug() << "添加多边形成功";
-    }
-    // 销毁多边形shape指针
-    tools::initsdk().vSDK_Shape_DestroyShape(ploygonShape);
-    // 销毁ArcOrPoint指针
-    tools::initsdk().vSDK_Shape_DestroyArcOrPoints(iArcOrPoint);
-*/
-
-    // 当层ID大于0时刷新层
-    if (layerID >= 0)
+        // 高亮网络
+        tools::initsdk().vSDK_Display_UnHighlight2Parts();      // 清除之前高亮
+        // 设置选择模式为信号模式
+        tools::initsdk().vSDK_Display_SetSelectMode(4);
+        // 设置要高亮网络所在的层ID
+        int LayerID = 4;
+        // 要高亮网络ID的数组及网络数量
+        int NetCount = 3;
+        int NetID[] = {1, 2, 3};
+        // 设置高亮颜色
+        vSDK::TAG_COLOR color;
+        color.tag_nBlue = 255;
+        color.tag_nGreen = 255;
+        color.tag_nRed = 255;
+        color.tag_nAlpha = 255;
+        tools::initsdk().vSDK_Display_Highlight2Signals(LayerID, NetCount, NetID, color);
+    } 
+    
+    //TODO: 高亮网络,视频13
+    //TODO: 
+    else if(HightLightType == 4)
     {
-        // 刷新指定的层
-        // 参数依次为:待刷新的层的ID,是否显示该层(true为显示)
-        //
-        tools::initsdk().vSDK_Display_ReloadLayer(layerID, true);
+        // 高亮层上对象
+        tools::initsdk().vSDK_Display_UnHighlight2Features();   // 清楚多余高亮
+        // 设置选择模式为对象模式
+        tools::initsdk().vSDK_Display_SetSelectMode(5);
+        // 要高亮的对象所在的层ID
+        int LayerID = 4;
+        //要高亮对象的ID的数组
+        int FeatureCount = 3;
+        int FeatureID[] = {1, 2, 3};
+        // 设置高亮颜色
+        vSDK::TAG_COLOR color;
+        color.tag_nBlue = 255;
+        color.tag_nGreen = 255;
+        color.tag_nRed = 255;
+        color.tag_nAlpha = 255;
+        tools::initsdk().vSDK_Display_Highlight2FeaturesByObjectId(LayerID, FeatureCount, FeatureID, color);
     }
-
     return 0;
 }
 
