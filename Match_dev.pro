@@ -41,12 +41,15 @@ DEFINES += QT_DEPRECATED_WARNINGS
 SOURCES += \
         Match_dev.cpp \
         logic.cpp \
+        toolraattri.cpp \
         vSDK.cpp
 
 HEADERS += \
         Match_dev.h \
         Match_dev_global.h \
+        drawDataStruct.h \
         logic.h \
+        toolraattri.h \
         vSDK.h
 
 unix {
@@ -61,7 +64,7 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 !isEmpty(target.path): INSTALLS += target
 
 # 修改至vSDK.dll相同目录
-DESTDIR = $$quote(D:\DFX MetaLab\DFX MetaLab)
+DESTDIR = $$quote(F:\VayoPro\DFX MetaLab)
 
 #修改:   dll动态库名(后期只需要修改动态库名)
 TARGET = Match_dev
