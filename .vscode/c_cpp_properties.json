@@ -1,32 +1,26 @@
 {
     "configurations": [
         {
-            "name": "Qt",
-            "compileCommands": [
-                "build/.qtc_clangd/compile_commands.json"
-            ],
+            "name": "Win32-Qt-MinGW",
             "includePath": [
                 "${workspaceFolder}/**",
                 "F:/ProgramData/Qt/5.15.2/mingw81_64/include/**",
-                "F:/ProgramData/Qt/5.15.2/mingw81_64/include/QtCore/**",
-                "F:/ProgramData/Qt/5.15.2/mingw81_64/include/QtWidgets/**",
-                "F:/ProgramData/Qt/5.15.2/mingw81_64/include/QtGui/**",
-                "F:/ProgramData/Qt/5.15.2/mingw81_64/include/QtANGLE/**",
-                "F:/ProgramData/Qt/Tools/mingw810_64/lib/gcc/x86_64-w64-mingw32/8.1.0/include/**",
-                "F:/ProgramData/Qt/Tools/mingw810_64/lib/gcc/x86_64-w64-mingw32/8.1.0/include/c++/**",
-                "F:/ProgramData/Qt/Tools/mingw810_64/x86_64-w64-mingw32/include/**",
-                "F:/Downloads/2026_vayoInc/Feat_Dev/Qt_AND_vSDK/"
+                "F:/ProgramData/Qt/5.15.2/mingw81_64/include/QtCore",
+                "F:/ProgramData/Qt/5.15.2/mingw81_64/include/QtGui",
+                "F:/ProgramData/Qt/5.15.2/mingw81_64/include/QtWidgets",
+                "F:/ProgramData/Qt/5.15.2/mingw81_64/mkspecs/win32-g++"
             ],
             "defines": [
-                "_DEBUG",
-                "UNICODE",
-                "_UNICODE",
-                "QT_WIDGETS_LIB",
-                "QT_GUI_LIB",
+                "Match_dev_LIBRARY",
+                "QT_DEPRECATED_WARNINGS",
+                "Q_OS_WIN32",
                 "QT_CORE_LIB",
-                "QT_AND_VSDK_LIBRARY",
-                "MINGW_HAS_SECURE_API"
+                "QT_GUI_LIB",
+                "QT_WIDGETS_LIB",
+                "UNICODE",
+                "_UNICODE"
             ],
+            "compilerPath": "F:/ProgramData/Qt/Tools/mingw810_64/bin/g++.exe",
             "cStandard": "c11",
             "cppStandard": "c++17",
             "intelliSenseMode": "windows-gcc-x64"
