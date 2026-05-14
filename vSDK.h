@@ -3,7 +3,6 @@
 
 #include <QLibrary>
 #include <QColor>
-#include <QDebug>
 
 class vSDK
 {

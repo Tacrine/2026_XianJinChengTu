@@ -54,23 +54,12 @@ QString dllPath = "";
 
     if (m_vSdkDllLib->load())
     {
-        qDebug() << "[vSDK_Init] DLL loaded successfully:" << dllPath;
-        typedef int (/*_stdcall*/ *vSDK_Init)(const char* ExePath);
-        vSDK_Init vSDK_function=(vSDK_Init)m_vSdkDllLib->resolve("vSDK_Init");
-        if(vSDK_function)
-        {
-            qDebug() << "[vSDK_Init] Function resolved, calling with path:" << ExePath;
-            result = vSDK_function(ExePath);
-            qDebug() << "[vSDK_Init] Function returned result:" << result;
-        }
-        else
-        {
-            qDebug() << "[vSDK_Init] Error: Failed to resolve vSDK_Init";
-        }
-    }
-    else
+    typedef int (/*_stdcall*/ *vSDK_Init)(const char* ExePath);
+    vSDK_Init vSDK_function=(vSDK_Init)m_vSdkDllLib->resolve("vSDK_Init");
+    if(vSDK_function)
     {
-        qDebug() << "[vSDK_Init] Error: Failed to load vSDK DLL:" << dllPath;
+        result = vSDK_function(ExePath);
+    }
     }
     return result;
 }
@@ -512,26 +501,12 @@ int vSDK::vSDK_Job_DeleteBOM(void* Job, void* BOM)
 int vSDK::vSDK_GetCurrentJob(void* &Job)
 {
     int result=0;
-    qDebug() << "[vSDK_GetCurrentJob] Start";
-    if (!m_vSdkDllLib) {
-        qDebug() << "[vSDK_GetCurrentJob] Error: m_vSdkDllLib is nullptr";
-        return -1;
-    }
-    if (!m_vSdkDllLib->isLoaded()) {
-        qDebug() << "[vSDK_GetCurrentJob] Error: DLL not loaded";
-        return -1;
-    }
-    qDebug() << "[vSDK_GetCurrentJob] DLL is loaded, resolving function...";
     typedef int (/*_stdcall*/ *vSDK_GetCurrentJob)(void* &Job);
     vSDK_GetCurrentJob vSDK_function= reinterpret_cast<vSDK_GetCurrentJob>(m_vSdkDllLib->resolve("vSDK_GetCurrentJob"));
-    if(!vSDK_function)
+    if(vSDK_function)
     {
-        qDebug() << "[vSDK_GetCurrentJob] Error: Failed to resolve vSDK_GetCurrentJob";
-        return -1;
+        result = vSDK_function(Job);
     }
-    qDebug() << "[vSDK_GetCurrentJob] Function resolved, calling...";
-    result = vSDK_function(Job);
-    qDebug() << "[vSDK_GetCurrentJob] Function called, result:" << result;
     return result;
 }
 
@@ -540,20 +515,12 @@ int vSDK::vSDK_GetCurrentJob(void* &Job)
 int vSDK::vSDK_Job_GetCurrentPcb(void* Job, void* &Pcb)
 {
     int result=0;
-    qDebug() << "[vSDK_Job_GetCurrentPcb] Start, Job:" << Job;
-    if (!m_vSdkDllLib || !m_vSdkDllLib->isLoaded()) {
-        qDebug() << "[vSDK_Job_GetCurrentPcb] Error: DLL not loaded";
-        return -1;
-    }
     typedef int (/*_stdcall*/ *vSDK_Job_GetCurrentPcb)(void* Job, void* &Pcb);
     vSDK_Job_GetCurrentPcb vSDK_function= reinterpret_cast<vSDK_Job_GetCurrentPcb>(m_vSdkDllLib->resolve("vSDK_Job_GetCurrentPcb"));
-    if(!vSDK_function)
+    if(vSDK_function)
     {
-        qDebug() << "[vSDK_Job_GetCurrentPcb] Error: Failed to resolve function";
-        return -1;
+        result = vSDK_function(Job, Pcb);
     }
-    result = vSDK_function(Job, Pcb);
-    qDebug() << "[vSDK_Job_GetCurrentPcb] result:" << result << "Pcb:" << Pcb;
     return result;
 }
 
@@ -562,20 +529,12 @@ int vSDK::vSDK_Job_GetCurrentPcb(void* Job, void* &Pcb)
 int vSDK::vSDK_Pcb_GetPcbName(void* Pcb, char* &PcbName)
 {
     int result=0;
-    qDebug() << "[vSDK_Pcb_GetPcbName] Start, Pcb:" << Pcb;
-    if (!m_vSdkDllLib || !m_vSdkDllLib->isLoaded()) {
-        qDebug() << "[vSDK_Pcb_GetPcbName] Error: DLL not loaded";
-        return -1;
-    }
     typedef int (/*_stdcall*/ *vSDK_Pcb_GetPcbName)(void* Pcb, char* &PcbName);
     vSDK_Pcb_GetPcbName vSDK_function= reinterpret_cast<vSDK_Pcb_GetPcbName>(m_vSdkDllLib->resolve("vSDK_Pcb_GetPcbName"));
-    if(!vSDK_function)
+    if(vSDK_function)
     {
-        qDebug() << "[vSDK_Pcb_GetPcbName] Error: Failed to resolve function";
-        return -1;
+        result = vSDK_function(Pcb, PcbName);
     }
-    result = vSDK_function(Pcb, PcbName);
-    qDebug() << "[vSDK_Pcb_GetPcbName] result:" << result << "PcbName:" << PcbName;
     return result;
 }
 
@@ -598,20 +557,12 @@ int vSDK::vSDK_Job_RefreshPartInfoTable(void* Job)
 int vSDK::vSDK_Pcb_GetBoard(void* Pcb, void* &Board)
 {
     int result=0;
-    qDebug() << "[vSDK_Pcb_GetBoard] Start, Pcb:" << Pcb;
-    if (!m_vSdkDllLib || !m_vSdkDllLib->isLoaded()) {
-        qDebug() << "[vSDK_Pcb_GetBoard] Error: DLL not loaded";
-        return -1;
-    }
     typedef int (/*_stdcall*/ *vSDK_Pcb_GetBoard)(void* Pcb, void* &Board);
     vSDK_Pcb_GetBoard vSDK_function= reinterpret_cast<vSDK_Pcb_GetBoard>(m_vSdkDllLib->resolve("vSDK_Pcb_GetBoard"));
-    if(!vSDK_function)
+    if(vSDK_function)
     {
-        qDebug() << "[vSDK_Pcb_GetBoard] Error: Failed to resolve function";
-        return -1;
+        result = vSDK_function(Pcb, Board);
     }
-    result = vSDK_function(Pcb, Board);
-    qDebug() << "[vSDK_Pcb_GetBoard] result:" << result << "Board:" << Board;
     return result;
 }
 
@@ -1542,20 +1493,12 @@ int vSDK::vSDK_Board_AddPart(void* Board, void* &Part)
 int vSDK::vSDK_Board_GetPartListCount(void* Board, int &PartCount)
 {
     int result=0;
-    qDebug() << "[vSDK_Board_GetPartListCount] Start, Board:" << Board;
-    if (!m_vSdkDllLib || !m_vSdkDllLib->isLoaded()) {
-        qDebug() << "[vSDK_Board_GetPartListCount] Error: DLL not loaded";
-        return -1;
-    }
     typedef int (/*_stdcall*/ *vSDK_Board_GetPartListCount)(void* Board, int &PartCount);
     vSDK_Board_GetPartListCount vSDK_function= reinterpret_cast<vSDK_Board_GetPartListCount>(m_vSdkDllLib->resolve("vSDK_Board_GetPartListCount"));
-    if(!vSDK_function)
+    if(vSDK_function)
     {
-        qDebug() << "[vSDK_Board_GetPartListCount] Error: Failed to resolve function";
-        return -1;
+        result = vSDK_function(Board, PartCount);
     }
-    result = vSDK_function(Board, PartCount);
-    qDebug() << "[vSDK_Board_GetPartListCount] result:" << result << "PartCount:" << PartCount;
     return result;
 }
 
@@ -10962,34 +10905,6 @@ int vSDK::vSDK_Shape_CreateShapeByLine(double StartX, double StartY, double EndX
 }
 
 // VSDK_EXPORT int vSDK_Shape_CreateShapeByArc(double CenterX, double CenterY, double Radius, double StartAngle, double AngleRotate, double LineLength, double LineWidth, bool isRectangle, bool PositiveNegative, bool Filled, Shape* &_Shape);
-/**
- * @brief 通过圆弧参数创建图形对象
- *
- * 根据给定的圆心、半径、角度等几何参数，创建圆弧或扇形图形。
- * 此函数通过动态加载 vSDK.dll 中的对应函数实现。
- *
- * @param CenterX       圆心 X 坐标
- * @param CenterY       圆心 Y 坐标
- * @param Radius        圆弧半径
- * @param StartAngle    起始角度（度）
- * @param AngleRotate   旋转角度（度），正值为逆时针
- * @param LineLength    线长（用于线段端点）
- * @param LineWidth     线宽
- * @param IsRectangle   端点是否为矩形（true=矩形，false=圆形）
- * @param PositiveNegative 正负方向标志
- * @param Filled        是否填充（true=填充，false=仅轮廓）
- * @param Shape         [输出] 创建的图形对象指针引用
- *
- * @return int 操作结果，0 表示成功，非零表示失败
- *
- * @note 如果 vSDK.dll 未加载或函数不存在，返回 0
- * @see vSDK_Shape_CreateShapeByLine, vSDK_Shape_CreateShapeByCircle
- *
- * @example
- *   void* shape = nullptr;
- *   int ret = vSDK_Shape_CreateShapeByArc(100.0, 100.0, 50.0, 0.0, 90.0, 
- *                                         0.0, 0.5, false, true, false, shape);
- */
 int vSDK::vSDK_Shape_CreateShapeByArc(double CenterX, double CenterY, double Radius, double StartAngle, double AngleRotate, double LineLength, double LineWidth, bool IsRectangle, bool PositiveNegative, bool Filled, void* &Shape)
 {
     int result=0;
