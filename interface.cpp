@@ -3,6 +3,7 @@
 #include <QMouseEvent>
 #include <QSettings>
 #include <QTextCodec>
+#include <QScrollBar>
 
 Interface::Interface(QWidget *parent, QString dllPath)
     : QWidget(parent)
@@ -29,8 +30,18 @@ Interface::Interface(QWidget *parent, QString dllPath)
     connect(ui->Close, &QToolButton::clicked, this, &Interface::CloseButton);
     connect(ui->Run, &QPushButton::clicked, this, &Interface::OnRunButtonClicked);
 
+    // 设置 Run 按钮金色样式（金色背景 + 黑色文字）
+    ui->Run->setStyleSheet(
+        "QPushButton { font-family: Segoe UI; font-size: 13px; color: #1B1B1C; "
+        "background-color: #C9A96E; border: 1px solid #A48C59; border-radius: 3px; }"
+        "QPushButton:hover { color: #1B1B1C; background-color: #D4B87A; border: 1px solid #B89D6A; }"
+        "QPushButton:pressed { color: #1B1B1C; background-color: #B08D5A; border: 1px solid #967A4E; }");
+
     // 初始化logic
     logic.Init();
+
+    // 初始化结果表格
+    initResultTable();
 
     // 修改翻译
     onLanguageChange();
@@ -54,31 +65,21 @@ void Interface::GetSystemStyle(QString &str)
 
 void Interface::ChangeStyleSheet(QString str)
 {
+    QString qssPath;
     if(str == "BlackGold")
-    {
-        QFile sty(":/new/prefix1/QSS/Gold_SE.txt");
-        sty.open(QFile::ReadOnly | QFile::Text);
-        QString stylesheet = QString::fromLatin1(sty.readAll());
-        this->setStyleSheet(stylesheet);
-    }
+        qssPath = ":/new/prefix1/QSS/Gold_SE.txt";
     else if(str == "Deongaree")
-    {
-        QFile sty(":/new/prefix1/QSS/Blue_SE.txt");
-        sty.open(QFile::ReadOnly | QFile::Text);
-        QString stylesheet = QString::fromLatin1(sty.readAll());
-        this->setStyleSheet(stylesheet);
-    }
+        qssPath = ":/new/prefix1/QSS/Blue_SE.txt";
     else if(str == "Pink")
-    {
-        QFile sty(":/new/prefix1/QSS/Pink_SE.txt");
-        sty.open(QFile::ReadOnly | QFile::Text);
-        QString stylesheet = QString::fromLatin1(sty.readAll());
-        this->setStyleSheet(stylesheet);
-    }
+        qssPath = ":/new/prefix1/QSS/Pink_SE.txt";
     else if(str == "Plain")
+        qssPath = ":/new/prefix1/QSS/White_SE.txt";
+    else
+        return;
+
+    QFile sty(qssPath);
+    if(sty.open(QFile::ReadOnly | QFile::Text))
     {
-        QFile sty(":/new/prefix1/QSS/White_SE.txt");
-        sty.open(QFile::ReadOnly | QFile::Text);
         QString stylesheet = QString::fromLatin1(sty.readAll());
         this->setStyleSheet(stylesheet);
     }
@@ -207,5 +208,87 @@ void Interface::CloseButton()
 
 void Interface::OnRunButtonClicked()
 {
-    // Run按钮点击处理逻辑
+    if (!logic.execute()) {
+        QMessageBox::critical(this, "Error", logic.lastError());
+        return;
+    }
+    updateResultDisplay();
+}
+
+void Interface::initResultTable()
+{
+    m_resultModel = new QStandardItemModel(this);
+    m_resultModel->setColumnCount(7);
+    m_resultModel->setHorizontalHeaderLabels(QStringList()
+        << "Index" << "LayerName" << "ObjectID_1" << "Position_1"
+        << "ObjectID_2" << "Position_2" << "Coverage");
+    ui->tableView->setModel(m_resultModel);
+    ui->tableView->horizontalHeader()->setStretchLastSection(true);
+    ui->tableView->setSelectionBehavior(QAbstractItemView::SelectRows);
+    ui->tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
+
+    // 设置 QTableView 黑金样式
+    ui->tableView->setStyleSheet(
+        "QTableView { border: 1px solid #2c2c2d; background-color: #212123; "
+        "gridline-color: #2c2c2d; outline: none; font: 12px; font-family: Segoe UI; "
+        "color: #ECEAE6; selection-background-color: #353639; }"
+        "QTableView::item { background-color: #212123; color: #ECEAE6; "
+        "font: 12px; font-family: Segoe UI; }"
+        "QTableView::item:selected { background-color: #353639; font: 12px; "
+        "font-family: Segoe UI; color: #ECEAE6; }");
+
+    // 设置表头样式（去除左上角白块）
+    ui->tableView->horizontalHeader()->setStyleSheet(
+        "QHeaderView { background: #202123; font: 12px; font-family: Segoe UI; color: #ADAAA2; }"
+        "QHeaderView::section { background: #202123; font: 12px; font-family: Segoe UI; color: #ADAAA2; "
+        "border: 1px solid #2c2c2d; }"
+        "QHeaderView::section:checked { background: #202123; font: 12px; font-family: Segoe UI; color: #ADAAA2; }"
+        "QHeaderView::section:!checked { background: #202123; font: 12px; font-family: Segoe UI; color: #ADAAA2; }");
+
+    // 隐藏行号列（去除左上角白块）
+    ui->tableView->verticalHeader()->setVisible(false);
+
+    // 设置滚动条样式
+    ui->tableView->verticalScrollBar()->setStyleSheet(
+        "QScrollBar:vertical { border: 0px; background: #353639; width: 15px; margin: 20px 0px 20px 0px; }"
+        "QScrollBar::handle:vertical { background: #47494C; min-height: 20px; border-radius: 2px; }"
+        "QScrollBar::add-line:vertical { background: transparent; height: 0px; }"
+        "QScrollBar::sub-line:vertical { background: transparent; height: 0px; }"
+        "QScrollBar::add-page:vertical { background: #353639; }"
+        "QScrollBar::sub-page:vertical { background: #353639; }");
+}
+
+void Interface::updateResultDisplay()
+{
+    const auto& results = logic.results();
+    ui->TotalLabel->setText(QString("Total: %1").arg(results.size()));
+
+    int newRowCount = static_cast<int>(results.size());
+    int oldRowCount = m_resultModel->rowCount();
+
+    // 复用已有 item 或创建新 item，减少内存分配
+    for (int row = 0; row < newRowCount; ++row) {
+        const auto& res = results[row];
+        for (int col = 0; col < 7; ++col) {
+            QStandardItem* item = m_resultModel->item(row, col);
+            if (!item) {
+                item = new QStandardItem();
+                m_resultModel->setItem(row, col, item);
+            }
+            switch (col) {
+                case 0: item->setText(QString::number(res.index)); break;
+                case 1: item->setText(res.layerName); break;
+                case 2: item->setText(QString::number(res.objectId1)); break;
+                case 3: item->setText(res.position1); break;
+                case 4: item->setText(QString::number(res.objectId2)); break;
+                case 5: item->setText(res.position2); break;
+                case 6: item->setText(QString("%1%").arg(res.coverage, 0, 'f', 2)); break;
+            }
+        }
+    }
+
+    // 移除多余的行
+    if (oldRowCount > newRowCount) {
+        m_resultModel->removeRows(newRowCount, oldRowCount - newRowCount);
+    }
 }

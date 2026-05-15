@@ -1,4 +1,5 @@
 #include "logic.h"
+#include "interface.h"
 #include "toolraattri.h"
 #include <QDebug>
 #include <QApplication>
@@ -11,9 +12,8 @@
 #define PI 3.14159265358979323846
 #endif
 
-logic::logic(QWidget* parent) : QDialog(parent)
+logic::logic(QWidget* parent) : QObject(parent)
 {
-    setupUI();
 }
 
 void logic::Init()
@@ -23,58 +23,37 @@ void logic::Init()
 
 logic::~logic()
 {
-}
-
-void logic::setupUI()
-{
-    setWindowTitle("Gerber Collision Detection");
-    resize(900, 600);
-
-    QVBoxLayout* mainLayout = new QVBoxLayout(this);
-
-    m_countLabel = new QLabel("Collision Group Count: 0", this);
-    mainLayout->addWidget(m_countLabel);
-
-    m_table = new QTableWidget(this);
-    m_table->setColumnCount(7);
-    QStringList headers;
-    headers << "Index" << "LayerName" << "ObjectID_1" << "Position_1"
-            << "ObjectID_2" << "Position_2" << "Coverage";
-    m_table->setHorizontalHeaderLabels(headers);
-    m_table->horizontalHeader()->setStretchLastSection(true);
-    m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    mainLayout->addWidget(m_table);
-
-    QHBoxLayout* btnLayout = new QHBoxLayout();
-    btnLayout->addStretch();
-    m_runBtn = new QPushButton("Run", this);
-    connect(m_runBtn, &QPushButton::clicked, this, &logic::onRunClicked);
-    btnLayout->addWidget(m_runBtn);
-    mainLayout->addLayout(btnLayout);
+    clearResults(m_results);
 }
 
 int logic::run()
 {
-    exec();
+    // 兼容旧入口 Match_dev.cpp：创建并显示 Interface 窗口
+    Interface* w = new Interface(qobject_cast<QWidget*>(parent()), m_dllPath);
+    w->setAttribute(Qt::WA_DeleteOnClose);
+    w->show();
     return 0;
 }
 
-void logic::onRunClicked()
+bool logic::execute()
 {
-    qDebug() << "Feat: === onRunClicked start ===";
+    qDebug() << "Feat: === execute start ===";
+
+    clearResults(m_results);
+    m_results.clear();
+    m_lastError.clear();
 
     if (!initSDK()) {
         qDebug() << "Feat: initSDK failed";
-        QMessageBox::critical(this, "Error", "vSDK initialization failed");
-        return;
+        m_lastError = "vSDK initialization failed";
+        return false;
     }
     qDebug() << "Feat: initSDK success";
 
     if (checkLayerExists("CustomLayer")) {
         qDebug() << "Feat: CustomLayer already exists, aborting";
-        QMessageBox::information(this, "提示", "CustomLayer already exists!");
-        return;
+        m_lastError = "CustomLayer already exists!";
+        return false;
     }
     qDebug() << "Feat: CustomLayer check passed";
 
@@ -82,8 +61,8 @@ void logic::onRunClicked()
     int layerId = findGerberLayer(layerName);
     if (layerId < 0) {
         qDebug() << "Feat: findGerberLayer failed";
-        QMessageBox::critical(this, "Error", "SPT.gbr layer not found in current project");
-        return;
+        m_lastError = "SPT.gbr layer not found in current project";
+        return false;
     }
     m_gerberLayerId = layerId;
     m_layerName = layerName;
@@ -92,23 +71,23 @@ void logic::onRunClicked()
     std::vector<GraphicInfo> graphics;
     if (!extractGraphics(layerId, graphics)) {
         qDebug() << "Feat: extractGraphics failed";
-        QMessageBox::critical(this, "Error", "Graphic extraction failed");
-        return;
+        m_lastError = "Graphic extraction failed";
+        return false;
     }
     qDebug() << "Feat: extractGraphics success, count=" << graphics.size();
 
     if (graphics.empty()) {
-        QMessageBox::information(this, "Info", "No Circle or Rectangle graphics found");
+        m_lastError = "No Circle or Rectangle graphics found";
         clearGraphics(graphics);
-        return;
+        return false;
     }
 
     std::vector<CollisionResult> results;
     if (!detectCollisions(graphics, results)) {
         qDebug() << "Feat: detectCollisions failed";
-        QMessageBox::critical(this, "Error", "Collision detection failed");
+        m_lastError = "Collision detection failed";
         clearGraphics(graphics);
-        return;
+        return false;
     }
     qDebug() << "Feat: detectCollisions success, collision count=" << results.size();
 
@@ -122,11 +101,11 @@ void logic::onRunClicked()
         qDebug() << "Feat: CustomLayer created and shapes added";
     }
 
-    updateUI(results);
+    m_results = std::move(results);
 
-    clearResults(results);
     clearGraphics(graphics);
-    qDebug() << "Feat: === onRunClicked end ===";
+    qDebug() << "Feat: === execute end ===";
+    return true;
 }
 
 bool logic::initSDK()
@@ -460,25 +439,6 @@ bool logic::addOverlapShapesToLayer(const std::vector<CollisionResult>& results,
         }
     }
     return true;
-}
-
-void logic::updateUI(const std::vector<CollisionResult>& results)
-{
-    m_countLabel->setText(QString("Collision Group Count: %1").arg(results.size()));
-
-    m_table->setRowCount(static_cast<int>(results.size()));
-    for (size_t i = 0; i < results.size(); ++i) {
-        const CollisionResult& res = results[i];
-        int row = static_cast<int>(i);
-
-        m_table->setItem(row, 0, new QTableWidgetItem(QString::number(res.index)));
-        m_table->setItem(row, 1, new QTableWidgetItem(res.layerName));
-        m_table->setItem(row, 2, new QTableWidgetItem(QString::number(res.objectId1)));
-        m_table->setItem(row, 3, new QTableWidgetItem(res.position1));
-        m_table->setItem(row, 4, new QTableWidgetItem(QString::number(res.objectId2)));
-        m_table->setItem(row, 5, new QTableWidgetItem(res.position2));
-        m_table->setItem(row, 6, new QTableWidgetItem(QString("%1%").arg(res.coverage, 0, 'f', 2)));
-    }
 }
 
 void logic::clearGraphics(std::vector<GraphicInfo>& graphics)

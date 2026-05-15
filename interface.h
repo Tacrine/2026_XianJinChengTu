@@ -3,6 +3,9 @@
 
 #include <QWidget>
 #include <QTranslator>
+#include <QStandardItemModel>
+#include <QMessageBox>
+#include <QHeaderView>
 
 #include "logic.h"
 #include "changestylethread.h"
@@ -31,6 +34,7 @@ public:
     }
     void RunCallbackFunction(QString, int status)
     {
+        if (!m_pPoniter) return;
         void (*Funcc)(QString, int);
         Funcc = (void (*)(QString, int)) m_pPoniter;
         Funcc(m_strDllPath,status);
@@ -65,6 +69,10 @@ private:
     // 换肤相关
     QString usedSkin;
     ChangeStyleThread* thre;
+    // 结果表格
+    QStandardItemModel* m_resultModel = nullptr;
+    void initResultTable();
+    void updateResultDisplay();
 };
 
 #endif // INTERFACE_H

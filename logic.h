@@ -2,14 +2,8 @@
 #define LOGIC_H
 
 #include "vSDK.h"
-#include <QDialog>
-#include <QTableWidget>
-#include <QLabel>
-#include <QPushButton>
-#include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QHeaderView>
-#include <QMessageBox>
+#include <QObject>
+#include <QString>
 #include <vector>
 
 struct GraphicInfo {
@@ -34,24 +28,28 @@ struct CollisionResult {
     void* intersectShapeCounter = nullptr;
 };
 
-class logic : public QDialog
+class Interface; // forward declaration
+
+class logic : public QObject
 {
+    Q_OBJECT
 public:
     explicit logic(QWidget* parent = nullptr);
     ~logic();
     void Init();
-    int run();
+    bool execute();
+    int run(); // 兼容旧入口 Match_dev.cpp：创建并显示 Interface 窗口
+    const std::vector<CollisionResult>& results() const { return m_results; }
+    QString lastError() const { return m_lastError; }
+    void setDllPath(const QString& path) { m_dllPath = path; }
 
 private:
-    void onRunClicked();
-    void setupUI();
     bool initSDK();
     int findGerberLayer(QString& outLayerName);
     bool extractGraphics(int layerId, std::vector<GraphicInfo>& graphics);
     bool detectCollisions(const std::vector<GraphicInfo>& graphics, std::vector<CollisionResult>& results);
     double calcShapeCounterArea(void* shapeCounter);
     bool addOverlapShapesToLayer(const std::vector<CollisionResult>& results, int layerId);
-    void updateUI(const std::vector<CollisionResult>& results);
     bool checkLayerExists(const QString& layerName);
     void clearGraphics(std::vector<GraphicInfo>& graphics);
     void clearResults(std::vector<CollisionResult>& results);
@@ -64,9 +62,9 @@ private:
     int m_gerberLayerId = -1;
     QString m_layerName;
 
-    QLabel* m_countLabel = nullptr;
-    QTableWidget* m_table = nullptr;
-    QPushButton* m_runBtn = nullptr;
+    std::vector<CollisionResult> m_results;
+    QString m_lastError;
+    QString m_dllPath;
 };
 
 #endif // LOGIC_H
