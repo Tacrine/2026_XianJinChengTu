@@ -39,6 +39,7 @@ class logic : public QDialog
 public:
     explicit logic(QWidget* parent = nullptr);
     ~logic();
+    void Init();
     int run();
 
 private:

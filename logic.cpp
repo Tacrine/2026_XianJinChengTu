@@ -16,6 +16,11 @@ logic::logic(QWidget* parent) : QDialog(parent)
     setupUI();
 }
 
+void logic::Init()
+{
+    // 初始化入口，供 Interface 调用
+}
+
 logic::~logic()
 {
 }

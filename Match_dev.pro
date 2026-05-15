@@ -40,6 +40,8 @@ DEFINES += QT_DEPRECATED_WARNINGS
 
 SOURCES += \
         Match_dev.cpp \
+        changestylethread.cpp \
+        interface.cpp \
         logic.cpp \
         toolraattri.cpp \
         vSDK.cpp
@@ -47,7 +49,9 @@ SOURCES += \
 HEADERS += \
         Match_dev.h \
         Match_dev_global.h \
+        changestylethread.h \
         drawDataStruct.h \
+        interface.h \
         logic.h \
         toolraattri.h \
         vSDK.h
@@ -57,7 +61,8 @@ unix {
     INSTALLS += target
 }
 
-FORMS +=
+FORMS += \
+    interface.ui
 
 qnx: target.path = /tmp/$${TARGET}/bin
 else: unix:!android: target.path = /opt/$${TARGET}/bin
@@ -68,3 +73,6 @@ DESTDIR = $$quote(F:\VayoPro\DFX MetaLab)
 
 #修改:   dll动态库名(后期只需要修改动态库名)
 TARGET = Match_dev
+
+DISTFILES += \
+    .gitignore
