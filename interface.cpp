@@ -30,12 +30,14 @@ Interface::Interface(QWidget *parent, QString dllPath)
     connect(ui->Close, &QToolButton::clicked, this, &Interface::CloseButton);
     connect(ui->Run, &QPushButton::clicked, this, &Interface::OnRunButtonClicked);
 
-    // 设置 Run 按钮金色样式（金色背景 + 黑色文字）
+    // 设置 Run 按钮金色样式（使用 big_button.png 背景图）
     ui->Run->setStyleSheet(
-        "QPushButton { font-family: Segoe UI; font-size: 13px; color: #1B1B1C; "
-        "background-color: #C9A96E; border: 1px solid #A48C59; border-radius: 3px; }"
-        "QPushButton:hover { color: #1B1B1C; background-color: #D4B87A; border: 1px solid #B89D6A; }"
-        "QPushButton:pressed { color: #1B1B1C; background-color: #B08D5A; border: 1px solid #967A4E; }");
+        "QPushButton { font-family: Segoe UI; font-size: 13px; color: #4E3413; "
+        "border-image: url(:/new/prefix1/GoldIcon/big_button.png); }"
+        "QPushButton:hover { color: #835D2C; border-image: url(:/new/prefix1/GoldIcon/big_button.png); }"
+        "QPushButton:pressed { color: #835D2C; border-image: url(:/new/prefix1/GoldIcon/big_button.png); }"
+        "QPushButton:disabled { color: rgba(78, 52, 19, 0.5); "
+        "border-image: url(:/new/prefix1/GoldIcon/big_button_disable.png); }");
 
     // 初始化logic
     logic.Init();
