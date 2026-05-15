@@ -132,7 +132,7 @@ int logic::run()
     tools::initsdk().vSDK_CreateShapeConter(Top_ShapeConter_PTR);
     tools::initsdk().vSDK_CreateShapeConter(Bottom_ShapeConter_PTR);
 
-    // 层上对象的图形数据存入SpaceConter中
+    // 层上对象的图形数据存入ShapeConter中
     for(int i = 0; i < Top_ObjectCount; ++i)
     {
         tools::initsdk().vSDK_Layer_GetLayerObjectToShapeConter(BOARD_PTR, 1, i + 1, targetLayerID_Top, i + 1, 0, Top_ShapeConter_PTR);
