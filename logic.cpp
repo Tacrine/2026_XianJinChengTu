@@ -12,29 +12,39 @@
 #define PI 3.14159265358979323846
 #endif
 
+/**
+ * @brief 构造函数
+ * @param parent 父窗口指针
+ */
 logic::logic(QWidget* parent) : QObject(parent)
 {
 }
 
-void logic::Init()
-{
-    // 初始化入口，供 Interface 调用
-}
-
+/**
+ * @brief 析构函数
+ */
 logic::~logic()
 {
     clearResults(m_results);
 }
 
+/**
+ * @brief 兼容旧入口：创建并显示 Interface 窗口
+ * @return 固定返回 0
+ */
 int logic::run()
 {
-    // 兼容旧入口 Match_dev.cpp：创建并显示 Interface 窗口
     Interface* w = new Interface(qobject_cast<QWidget*>(parent()), m_dllPath);
     w->setAttribute(Qt::WA_DeleteOnClose);
     w->show();
     return 0;
 }
 
+/**
+ * @brief 执行主流程
+ * @details 依次完成 SDK 初始化、层检查、图形提取、碰撞检测、重叠图形写入自定义层
+ * @return true 成功，false 失败
+ */
 bool logic::execute()
 {
     qDebug() << "Feat: === execute start ===";
@@ -78,7 +88,6 @@ bool logic::execute()
 
     if (graphics.empty()) {
         m_lastError = "No Circle or Rectangle graphics found";
-        clearGraphics(graphics);
         return false;
     }
 
@@ -86,7 +95,6 @@ bool logic::execute()
     if (!detectCollisions(graphics, results)) {
         qDebug() << "Feat: detectCollisions failed";
         m_lastError = "Collision detection failed";
-        clearGraphics(graphics);
         return false;
     }
     qDebug() << "Feat: detectCollisions success, collision count=" << results.size();
@@ -102,12 +110,14 @@ bool logic::execute()
     }
 
     m_results = std::move(results);
-
-    clearGraphics(graphics);
     qDebug() << "Feat: === execute end ===";
     return true;
 }
 
+/**
+ * @brief 初始化 vSDK 并获取当前 Job / PCB / Board 句柄
+ * @return true 初始化成功，false 失败
+ */
 bool logic::initSDK()
 {
     QString exePath = QApplication::applicationDirPath();
@@ -130,6 +140,11 @@ bool logic::initSDK()
     return true;
 }
 
+/**
+ * @brief 检查指定名称的层是否已存在
+ * @param layerName 层名
+ * @return true 已存在，false 不存在或查询失败
+ */
 bool logic::checkLayerExists(const QString& layerName)
 {
     int layerCount = 0;
@@ -161,6 +176,11 @@ bool logic::checkLayerExists(const QString& layerName)
     return false;
 }
 
+/**
+ * @brief 查找包含 "SPT" 的 Gerber 层
+ * @param outLayerName 输出匹配到的层名
+ * @return 层 ID，未找到返回 -1
+ */
 int logic::findGerberLayer(QString& outLayerName)
 {
     int layerCount = 0;
@@ -190,6 +210,12 @@ int logic::findGerberLayer(QString& outLayerName)
     return -1;
 }
 
+/**
+ * @brief 从指定层提取 Circle 和 Rectangle 图形信息
+ * @param layerId 层 ID
+ * @param graphics 输出图形列表
+ * @return true 提取成功，false 失败
+ */
 bool logic::extractGraphics(int layerId, std::vector<GraphicInfo>& graphics)
 {
     m_vSDK.vSDK_Layer_LoadLayerByLayerID(BOARD_PTR, layerId);
@@ -197,6 +223,7 @@ bool logic::extractGraphics(int layerId, std::vector<GraphicInfo>& graphics)
     int objCount = 0;
     int result = m_vSDK.vSDK_Layer_GetLayerObjectCount(BOARD_PTR, layerId, objCount);
     if (result != 1) return false;
+
     for (int i = 0; i < objCount; ++i) {
         void* shape = nullptr;
         int mirror = 0, dcodeId = -1;
@@ -264,18 +291,29 @@ bool logic::extractGraphics(int layerId, std::vector<GraphicInfo>& graphics)
 
         m_vSDK.vSDK_Shape_GetShapeBox(shape, info.minX, info.minY, info.maxX, info.maxY);
         m_vSDK.vSDK_Shape_DestroyShape(shape);
-
         graphics.push_back(info);
     }
 
     return true;
 }
 
+/**
+ * @brief 格式化坐标为字符串
+ * @param x X 坐标
+ * @param y Y 坐标
+ * @return 格式化后的坐标字符串
+ */
 static QString formatPosition(double x, double y)
 {
     return QString("(%1,%2)").arg(x, 0, 'f', 6).arg(y, 0, 'f', 6);
 }
 
+/**
+ * @brief 检测图形碰撞并计算重叠覆盖率
+ * @param graphics 图形列表
+ * @param results 输出碰撞结果列表
+ * @return true 检测成功，false 失败
+ */
 bool logic::detectCollisions(const std::vector<GraphicInfo>& graphics, std::vector<CollisionResult>& results)
 {
     // 1. 获取元器件数量
@@ -329,7 +367,7 @@ bool logic::detectCollisions(const std::vector<GraphicInfo>& graphics, std::vect
     qDebug() << "Feat: GetTouch result num=" << touchNum;
 
     // 9. 获取碰撞结果
-    std::set<std::pair<int,int>> processedPairs;
+    std::set<std::pair<int, int>> processedPairs;
     int collisionIndex = 1;
 
     for (int i = 0; i < touchNum; ++i) {
@@ -412,6 +450,11 @@ bool logic::detectCollisions(const std::vector<GraphicInfo>& graphics, std::vect
     return true;
 }
 
+/**
+ * @brief 计算 ShapeCounter 中所有图形的总面积
+ * @param shapeCounter 形状容器指针
+ * @return 总面积
+ */
 double logic::calcShapeCounterArea(void* shapeCounter)
 {
     if (!shapeCounter) return 0.0;
@@ -431,6 +474,12 @@ double logic::calcShapeCounterArea(void* shapeCounter)
     return total;
 }
 
+/**
+ * @brief 将碰撞交集图形添加到指定层
+ * @param results 碰撞结果列表
+ * @param layerId 目标层 ID
+ * @return true 成功
+ */
 bool logic::addOverlapShapesToLayer(const std::vector<CollisionResult>& results, int layerId)
 {
     for (const auto& res : results) {
@@ -441,11 +490,10 @@ bool logic::addOverlapShapesToLayer(const std::vector<CollisionResult>& results,
     return true;
 }
 
-void logic::clearGraphics(std::vector<GraphicInfo>& graphics)
-{
-    graphics.clear();
-}
-
+/**
+ * @brief 释放碰撞结果中的资源
+ * @param results 碰撞结果列表
+ */
 void logic::clearResults(std::vector<CollisionResult>& results)
 {
     for (auto& res : results) {
@@ -458,6 +506,10 @@ void logic::clearResults(std::vector<CollisionResult>& results)
     results.clear();
 }
 
+/**
+ * @brief 清空 ShapeCounter 中的所有形状并销毁
+ * @param shapeCounter 形状容器指针
+ */
 void logic::clearShapeCounterShapes(void* shapeCounter)
 {
     if (!shapeCounter) return;

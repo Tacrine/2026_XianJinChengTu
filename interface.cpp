@@ -5,7 +5,12 @@
 #include <QTextCodec>
 #include <QScrollBar>
 
-Interface::Interface(QWidget *parent, QString dllPath)
+/**
+ * @brief 构造函数
+ * @param parent 父窗口指针
+ * @param dllPath DLL 路径
+ */
+Interface::Interface(QWidget* parent, QString dllPath)
     : QWidget(parent)
     , m_strDllPath(dllPath)
     , ui(new Ui::Interface)
@@ -21,9 +26,9 @@ Interface::Interface(QWidget *parent, QString dllPath)
     ChangeStyleSheet(usedSkin);
 
     thre = new ChangeStyleThread(usedSkin);
-    connect(thre,SIGNAL(finished()),thre,SLOT(quit()));
-    connect(thre,SIGNAL(finished()),thre,SLOT(deleteLater()));
-    connect(thre,SIGNAL(ModifySkin(QString)),this,SLOT(ModifyCurentSkin(QString)));
+    connect(thre, SIGNAL(finished()), thre, SLOT(quit()));
+    connect(thre, SIGNAL(finished()), thre, SLOT(deleteLater()));
+    connect(thre, SIGNAL(ModifySkin(QString)), this, SLOT(ModifyCurentSkin(QString)));
     thre->start();
 
     // 关联按钮的槽函数
@@ -39,9 +44,6 @@ Interface::Interface(QWidget *parent, QString dllPath)
         "QPushButton:disabled { color: rgba(78, 52, 19, 0.5); "
         "border-image: url(:/new/prefix1/GoldIcon/big_button_disable.png); }");
 
-    // 初始化logic
-    logic.Init();
-
     // 初始化结果表格
     initResultTable();
 
@@ -49,12 +51,19 @@ Interface::Interface(QWidget *parent, QString dllPath)
     onLanguageChange();
 }
 
+/**
+ * @brief 析构函数
+ */
 Interface::~Interface()
 {
     delete ui;
 }
 
-void Interface::GetSystemStyle(QString &str)
+/**
+ * @brief 从 system.ini 读取当前使用的皮肤名称
+ * @param str 输出皮肤名称
+ */
+void Interface::GetSystemStyle(QString& str)
 {
     QString sIniFile = QCoreApplication::applicationDirPath() + QString("/system.ini");
     QSettings settings(sIniFile, QSettings::IniFormat);
@@ -65,28 +74,34 @@ void Interface::GetSystemStyle(QString &str)
     str = strSkin;
 }
 
+/**
+ * @brief 根据皮肤名称加载并应用 QSS 样式表
+ * @param str 皮肤名称
+ */
 void Interface::ChangeStyleSheet(QString str)
 {
     QString qssPath;
-    if(str == "BlackGold")
+    if (str == "BlackGold")
         qssPath = ":/new/prefix1/QSS/Gold_SE.txt";
-    else if(str == "Deongaree")
+    else if (str == "Deongaree")
         qssPath = ":/new/prefix1/QSS/Blue_SE.txt";
-    else if(str == "Pink")
+    else if (str == "Pink")
         qssPath = ":/new/prefix1/QSS/Pink_SE.txt";
-    else if(str == "Plain")
+    else if (str == "Plain")
         qssPath = ":/new/prefix1/QSS/White_SE.txt";
     else
         return;
 
     QFile sty(qssPath);
-    if(sty.open(QFile::ReadOnly | QFile::Text))
-    {
+    if (sty.open(QFile::ReadOnly | QFile::Text)) {
         QString stylesheet = QString::fromLatin1(sty.readAll());
         this->setStyleSheet(stylesheet);
     }
 }
 
+/**
+ * @brief 根据 system.ini 语言配置加载翻译文件
+ */
 void Interface::onLanguageChange()
 {
     QString sIniFile = QCoreApplication::applicationDirPath() + QString("/system.ini");
@@ -95,17 +110,14 @@ void Interface::onLanguageChange()
     settings.beginGroup("Language");
     QString strLan = settings.value("UseLanguage").toString();
     settings.endGroup();
-    if(m_strLan == strLan)
-    {
+    if (m_strLan == strLan) {
         return;
     }
     QString lanStr = "emptyExampleWithUI";
     QString qmFile = LanguageFilePath(qApp->applicationDirPath(), lanStr);
-    if(QFile(qmFile).exists())
-    {
-        if(g_translator == nullptr)
-        {
-            g_translator=new QTranslator();
+    if (QFile(qmFile).exists()) {
+        if (g_translator == nullptr) {
+            g_translator = new QTranslator();
         }
         g_translator->load(qmFile);
         qApp->installTranslator(g_translator);
@@ -113,6 +125,12 @@ void Interface::onLanguageChange()
     m_strLan = strLan;
 }
 
+/**
+ * @brief 获取翻译文件完整路径
+ * @param appDirPath 应用目录
+ * @param moudleName 模块名
+ * @return .qm 翻译文件路径
+ */
 QString Interface::LanguageFilePath(QString appDirPath, QString moudleName)
 {
     QString language = getCurrentLanguage(appDirPath);
@@ -121,26 +139,35 @@ QString Interface::LanguageFilePath(QString appDirPath, QString moudleName)
     QString key = "LanguageName/" + language;
     QString langFileFlag = pLangConfigIni->value(key).toString();
     QString langfile = appDirPath + "/Language/" + moudleName + "_" + langFileFlag + ".qm";
+    delete pLangConfigIni;
     return langfile;
 }
 
+/**
+ * @brief 获取当前使用的语言代码
+ * @param appDirPath 应用目录
+ * @return 语言代码字符串
+ */
 QString Interface::getCurrentLanguage(QString appDirPath)
 {
     QString sIniFile = appDirPath + "/System.ini";
     QSettings* pConfigIni = new QSettings(sIniFile, QSettings::IniFormat);
-    return pConfigIni->value("Language/UseLanguage").toString();
+    QString language = pConfigIni->value("Language/UseLanguage").toString();
+    delete pConfigIni;
+    return language;
 }
 
+/**
+ * @brief 鼠标按下事件：记录拖动起点
+ * @param e 鼠标事件
+ */
 void Interface::mousePressEvent(QMouseEvent* e)
 {
     QRect F(ui->TitleDecoration_W->geometry());
-    if(F.contains(e->pos()))
-    {
+    if (F.contains(e->pos())) {
         isPressedWidget = true;
-        if(e->buttons() == Qt::LeftButton)
-        {
-            if(F.contains(e->pos()))
-            {
+        if (e->buttons() == Qt::LeftButton) {
+            if (F.contains(e->pos())) {
                 MoveP = e->globalPos() - frameGeometry().topLeft();
                 e->accept();
             }
@@ -148,38 +175,51 @@ void Interface::mousePressEvent(QMouseEvent* e)
     }
 }
 
+/**
+ * @brief 鼠标移动事件：实现窗口拖动
+ * @param e 鼠标事件
+ */
 void Interface::mouseMoveEvent(QMouseEvent* e)
 {
-    if(e->buttons() == Qt::LeftButton)
-    {
-        if(isPressedWidget)
-        {
+    if (e->buttons() == Qt::LeftButton) {
+        if (isPressedWidget) {
             move(e->globalPos() - MoveP);
             e->accept();
         }
     }
 }
 
+/**
+ * @brief 鼠标释放事件：结束拖动
+ * @param e 鼠标事件
+ */
 void Interface::mouseReleaseEvent(QMouseEvent* e)
 {
     Q_UNUSED(e);
     isPressedWidget = false;
 }
 
+/**
+ * @brief 系统事件处理（语言变更等）
+ * @param e 事件
+ */
 void Interface::changeEvent(QEvent* e)
 {
-    switch(e->type())
-    {
-        case QEvent::LanguageChange:
-            onLanguageChange();
-            ui->retranslateUi(this);
-            break;
-        default:
-            break;
+    switch (e->type()) {
+    case QEvent::LanguageChange:
+        onLanguageChange();
+        ui->retranslateUi(this);
+        break;
+    default:
+        break;
     }
 }
 
-void Interface::closeEvent(QCloseEvent *e)
+/**
+ * @brief 窗口关闭事件：保存窗口位置
+ * @param e 关闭事件
+ */
+void Interface::closeEvent(QCloseEvent* e)
 {
     Q_UNUSED(e);
     // 存入界面的坐标
@@ -189,17 +229,21 @@ void Interface::closeEvent(QCloseEvent *e)
     QSettings* ini = new QSettings(str, QSettings::IniFormat);
     ini->setValue("emptyExampleWithUI/PosX", this->pos().x());
     ini->setValue("emptyExampleWithUI/PosY", this->pos().y());
-    if(ini != nullptr)
-    {
-        delete ini;
-    }
+    delete ini;
 }
 
+/**
+ * @brief 换肤线程通知槽函数
+ * @param str 新皮肤名称
+ */
 void Interface::ModifyCurentSkin(QString str)
 {
     ChangeStyleSheet(str);
 }
 
+/**
+ * @brief 关闭按钮槽函数
+ */
 void Interface::CloseButton()
 {
     // 用户界面关闭按钮
@@ -208,6 +252,9 @@ void Interface::CloseButton()
     this->close();
 }
 
+/**
+ * @brief Run 按钮槽函数：执行检测并刷新结果
+ */
 void Interface::OnRunButtonClicked()
 {
     if (!logic.execute()) {
@@ -217,6 +264,9 @@ void Interface::OnRunButtonClicked()
     updateResultDisplay();
 }
 
+/**
+ * @brief 初始化结果表格样式与列头
+ */
 void Interface::initResultTable()
 {
     m_resultModel = new QStandardItemModel(this);
@@ -260,6 +310,9 @@ void Interface::initResultTable()
         "QScrollBar::sub-page:vertical { background: #353639; }");
 }
 
+/**
+ * @brief 将 logic 检测结果刷新到表格
+ */
 void Interface::updateResultDisplay()
 {
     const auto& results = logic.results();
@@ -278,13 +331,13 @@ void Interface::updateResultDisplay()
                 m_resultModel->setItem(row, col, item);
             }
             switch (col) {
-                case 0: item->setText(QString::number(res.index)); break;
-                case 1: item->setText(res.layerName); break;
-                case 2: item->setText(QString::number(res.objectId1)); break;
-                case 3: item->setText(res.position1); break;
-                case 4: item->setText(QString::number(res.objectId2)); break;
-                case 5: item->setText(res.position2); break;
-                case 6: item->setText(QString("%1%").arg(res.coverage, 0, 'f', 2)); break;
+            case 0: item->setText(QString::number(res.index)); break;
+            case 1: item->setText(res.layerName); break;
+            case 2: item->setText(QString::number(res.objectId1)); break;
+            case 3: item->setText(res.position1); break;
+            case 4: item->setText(QString::number(res.objectId2)); break;
+            case 5: item->setText(res.position2); break;
+            case 6: item->setText(QString("%1%").arg(res.coverage, 0, 'f', 2)); break;
             }
         }
     }
