@@ -405,6 +405,11 @@ bool logic::detectCollisions(const std::vector<GraphicInfo>& graphics, std::vect
 
         results.push_back(res);
 
+        qDebug() << "Feat: Collision" << res.index
+                 << "- ObjectID_1=" << id1 << "Pos_1=" << res.position1
+                 << "ObjectID_2=" << id2 << "Pos_2=" << res.position2
+                 << "Coverage=" << QString("%1%").arg(res.coverage, 0, 'f', 2);
+
         if (scIntersect) {
             clearShapeCounterShapes(scIntersect);
             m_vSDK.vSDK_Delete_ShapeConter(scIntersect);
