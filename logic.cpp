@@ -11,15 +11,31 @@
 #define PI 3.14159265358979323846
 #endif
 
+/**
+ * @brief 构造函数
+ * @param[in] parent 父对象指针
+ * @details 仅调用 QObject 基类构造函数，未初始化任何 vSDK 资源。
+ */
 logic::logic(QWidget* parent) : QObject(parent)
 {
 }
 
+/**
+ * @brief 析构函数
+ * @details 调用 clearResults(m_results) 确保所有 ShapeCounter 资源被释放，
+ *          防止内存泄漏。
+ */
 logic::~logic()
 {
     clearResults(m_results);
 }
 
+/**
+ * @brief 启动界面
+ * @return 固定返回 0
+ * @details 将父对象转换为 QWidget，创建 Interface 实例并传入 DLL 路径。
+ *          设置 Qt::WA_DeleteOnClose 属性后显示窗口。
+ */
 int logic::run()
 {
     Interface* w = new Interface(qobject_cast<QWidget*>(parent()), m_dllPath);
@@ -28,6 +44,22 @@ int logic::run()
     return 0;
 }
 
+/**
+ * @brief 执行业务主流程
+ * @return true 成功，false 失败
+ * @details 按以下顺序执行：
+ *          1. 清空上次结果与错误信息。
+ *          2. initSDK：初始化 vSDK 并获取 JOB_PTR / PCB_PTR / BOARD_PTR。
+ *          3. checkLayerExists：若 CustomLayer 已存在则报错退出（避免重复创建）。
+ *          4. findGerberLayer：查找名称含 "SPT" 的层，获取 layerId 与 layerName。
+ *          5. extractGraphics：提取该层所有 Circle/Rectangle 图形信息。
+ *          6. 若图形为空则返回失败。
+ *          7. detectCollisions：执行碰撞检测，计算相交面积覆盖比例。
+ *          8. 创建 CustomLayer 并将所有相交 ShapeCounter 写入该层。
+ *          9. 将检测结果移入 m_results。
+ * @retval true 全部步骤成功
+ * @retval false 任一中间步骤失败，m_lastError 记录原因
+ */
 bool logic::execute()
 {
     qDebug() << "Feat: === execute start ===";
@@ -99,6 +131,18 @@ bool logic::execute()
     return true;
 }
 
+/**
+ * @brief 初始化 vSDK 环境
+ * @return true 成功，false 失败
+ * @details 依次调用：
+ *          1. vSDK_Init：传入应用程序目录路径初始化 SDK。
+ *          2. vSDK_GetCurrentJob：获取当前作业句柄 JOB_PTR。
+ *          3. vSDK_Job_GetCurrentPcb：从 Job 获取 PCB 句柄 PCB_PTR。
+ *          4. vSDK_Pcb_GetBoard：从 PCB 获取 Board 句柄 BOARD_PTR。
+ *          每一步均检查结果是否为 1，任一失败即返回 false。
+ * @retval true 所有指针均成功获取
+ * @retval false 初始化链中某一步返回非 1
+ */
 bool logic::initSDK()
 {
     int result = m_vSDK.vSDK_Init(QApplication::applicationDirPath().toStdString().c_str());
@@ -120,6 +164,16 @@ bool logic::initSDK()
     return true;
 }
 
+/**
+ * @brief 检查层是否已存在
+ * @param[in] layerName 待检查的层名称
+ * @return true 已存在，false 不存在或查询失败
+ * @details 遍历 Board 中所有层：
+ *          1. 获取层总数。
+ *          2. 逐层通过 vSDK_Board_GetLayerByIndex 获取层指针。
+ *          3. 通过 vSDK_Layer_GetLayerName 获取层名并与 layerName 进行 strcmp 比对。
+ *          4. 若匹配则返回 true。
+ */
 bool logic::checkLayerExists(const QString& layerName)
 {
     int layerCount = 0;
@@ -151,6 +205,14 @@ bool logic::checkLayerExists(const QString& layerName)
     return false;
 }
 
+/**
+ * @brief 查找 SPT Gerber 层
+ * @param[out] outLayerName 若找到，接收该层名称（取 QFileInfo::fileName 简化名）
+ * @return 层 ID（>0），未找到返回 -1
+ * @details 遍历 Board 所有层，通过 vSDK_Layer_GetLayerName 获取名称。
+ *          使用 QString::contains("SPT", Qt::CaseInsensitive) 进行大小写不敏感匹配。
+ *          匹配成功后通过 vSDK_Layer_GetLayerID 读取层 ID，并将文件名部分写入 outLayerName。
+ */
 int logic::findGerberLayer(QString& outLayerName)
 {
     int layerCount = 0;
@@ -179,6 +241,24 @@ int logic::findGerberLayer(QString& outLayerName)
     return -1;
 }
 
+/**
+ * @brief 提取指定层的图形信息
+ * @param[in] layerId 目标层 ID
+ * @param[out] graphics 提取出的 GraphicInfo 列表
+ * @return true 提取成功，false 提取失败
+ * @details 提取流程：
+ *          1. 加载目标层。
+ *          2. 获取层内对象总数 objCount。
+ *          3. 对每个对象索引 i：
+ *             a. 首先尝试直接获取 shape 指针。
+ *             b. 若失败，创建 ShapeCounter 并通过 vSDK_Layer_GetLayerObjectToShapeConter 间接获取。
+ *             c. 若仍失败则跳过该对象。
+ *          4. 获取 shapeType，若为 "Circle" 则读取圆心、直径并计算面积（PI*r^2）。
+ *             若为 "Rectangle" 则读取中心、长宽并计算面积（length*width）。
+ *             其他类型记录包围盒与面积，shapeType 置 0。
+ *          5. 统一读取包围盒，销毁 shape，将 GraphicInfo 加入列表。
+ * @note objectId 统一设置为 i+1，与层内对象索引一致。
+ */
 bool logic::extractGraphics(int layerId, std::vector<GraphicInfo>& graphics)
 {
     m_vSDK.vSDK_Layer_LoadLayerByLayerID(BOARD_PTR, layerId);
@@ -257,6 +337,31 @@ bool logic::extractGraphics(int layerId, std::vector<GraphicInfo>& graphics)
     return true;
 }
 
+/**
+ * @brief 碰撞检测与覆盖比例计算
+ * @param[in] graphics 提取的图形信息列表
+ * @param[out] results 输出的碰撞结果列表
+ * @return true 检测完成（当前实现恒返回 true）
+ * @details 核心算法步骤如下：
+ *          1. 重新加载目标层。
+ *          2. 将所有对象按奇偶 ID 分别加入 sc1 与 sc2 两个 ShapeCounter。
+ *          3. 调用 vSDK_ShapeConter_GetTouch 获取所有空间接触对 touchList。
+ *          4. 使用 std::set<std::pair<int,int>> processedPairs 去重，避免同一对对象重复输出。
+ *          5. 构建 gidMap（vector 索引为 objectId），快速定位 GraphicInfo。
+ *          6. 遍历每个接触对：
+ *             a. 读取 Aobj、Bobj，排除 id1 == id2 的自碰撞。
+ *             b. 使用 qMin/qMax 规范化键值，检查 processedPairs。
+ *             c. 通过 gidMap 获取 GraphicInfo 指针，若任一缺失则跳过。
+ *             d. 为两个对象分别创建临时 ShapeCounter（tempSc1/tempSc2）。
+ *             e. 调用 vSDK_ShapeConter_GetIntersection 获取相交形状 scIntersect。
+ *             f. 通过 calcShapeCounterArea 计算相交面积 intersectArea。
+ *             g. 计算并集面积 unionArea = ga->area + gb->area - intersectArea。
+ *             h. 若 unionArea > 1e-12，coverage = (intersectArea / unionArea) * 100.0。
+ *             i. 填充 CollisionResult，若相交面积大于 1e-12 则保留 scIntersect 句柄。
+ *             j. 清理临时 ShapeCounter，若 scIntersect 未被接管则销毁。
+ *          7. 清理 sc1、sc2、touchList。
+ * @note 奇偶分离是为了利用 vSDK 的批量接触检测接口；processedPairs 保证结果唯一性。
+ */
 bool logic::detectCollisions(const std::vector<GraphicInfo>& graphics, std::vector<CollisionResult>& results)
 {
     m_vSDK.vSDK_Layer_LoadLayerByLayerID(BOARD_PTR, m_gerberLayerId);
@@ -363,6 +468,15 @@ bool logic::detectCollisions(const std::vector<GraphicInfo>& graphics, std::vect
     return true;
 }
 
+/**
+ * @brief 计算 ShapeCounter 总面积
+ * @param[in] shapeCounter 形状计数器句柄
+ * @return 所有 shape 面积之和；若句柄为空返回 0.0
+ * @details 遍历 ShapeCounter 中每个 shape：
+ *          1. 通过 vSDK_ShapeConter_GetShapeByIndex 获取 shape。
+ *          2. 调用 vSDK_Shape_GetShapeArea 读取面积并累加。
+ *          3. 调用 vSDK_Shape_DestroyShape 销毁临时 shape。
+ */
 double logic::calcShapeCounterArea(void* shapeCounter)
 {
     if (!shapeCounter) return 0.0;
@@ -382,6 +496,15 @@ double logic::calcShapeCounterArea(void* shapeCounter)
     return total;
 }
 
+/**
+ * @brief 清空结果向量并释放 ShapeCounter 资源
+ * @param[in,out] results 碰撞结果向量
+ * @details 对每个 CollisionResult：
+ *          1. 若 intersectShapeCounter 非空，调用 clearShapeCounterShapes 销毁内部 shape。
+ *          2. 调用 vSDK_Delete_ShapeConter 释放 ShapeCounter 本身。
+ *          3. 将指针置空。
+ *          最后清空 results 向量。
+ */
 void logic::clearResults(std::vector<CollisionResult>& results)
 {
     for (auto& res : results) {
@@ -394,6 +517,13 @@ void logic::clearResults(std::vector<CollisionResult>& results)
     results.clear();
 }
 
+/**
+ * @brief 清空 ShapeCounter 内所有 shape
+ * @param[in] shapeCounter 形状计数器句柄
+ * @details 遍历 ShapeCounter，对每个 shape 调用 vSDK_Shape_DestroyShape。
+ *          本方法不释放 ShapeCounter 本身，仅销毁其包含的 shape。
+ * @note 若 shapeCounter 为空则直接返回。
+ */
 void logic::clearShapeCounterShapes(void* shapeCounter)
 {
     if (!shapeCounter) return;

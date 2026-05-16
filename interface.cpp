@@ -8,6 +8,19 @@
 #include <QHeaderView>
 #include <QFile>
 
+/**
+ * @brief 构造函数实现
+ * @details 完成以下初始化步骤：
+ *          1. 调用 setupUi 构建界面。
+ *          2. 设置无框窗体标志、样式背景及关闭自动删除属性。
+ *          3. 读取系统皮肤并应用对应 QSS。
+ *          4. 创建 ChangeStyleThread 并连接信号槽，启动后台线程监听皮肤变更。
+ *          5. 绑定关闭按钮与运行按钮的点击事件。
+ *          6. 配置 Run 按钮的样式表。
+ *          7. 初始化结果表格并加载当前语言。
+ * @param[in] parent 父窗体指针
+ * @param[in] dllPath DLL 路径
+ */
 Interface::Interface(QWidget* parent, QString dllPath)
     : QWidget(parent)
     , m_strDllPath(dllPath)
@@ -42,11 +55,21 @@ Interface::Interface(QWidget* parent, QString dllPath)
     onLanguageChange();
 }
 
+/**
+ * @brief 析构函数实现
+ * @details 释放由 new Ui::Interface 创建的 UI 对象。
+ */
 Interface::~Interface()
 {
     delete ui;
 }
 
+/**
+ * @brief 读取系统皮肤配置
+ * @param[out] str 接收皮肤名称的字符串引用
+ * @details 打开 applicationDirPath/system.ini，读取 Skin 分组下 UseSkin 键的值。
+ *          文件编码强制指定为 UTF-8。
+ */
 void Interface::GetSystemStyle(QString& str)
 {
     QSettings settings(QCoreApplication::applicationDirPath() + "/system.ini", QSettings::IniFormat);
@@ -56,6 +79,13 @@ void Interface::GetSystemStyle(QString& str)
     settings.endGroup();
 }
 
+/**
+ * @brief 应用指定皮肤的 QSS 样式表
+ * @param[in] str 皮肤标识字符串
+ * @details 根据皮肤名称映射到资源文件路径（Gold_SE.txt、Blue_SE.txt、Pink_SE.txt、White_SE.txt），
+ *          读取文件全部内容并通过 setStyleSheet 应用到当前窗体。
+ * @note 若 str 不在预设列表中，函数直接返回，不做任何操作。
+ */
 void Interface::ChangeStyleSheet(QString str)
 {
     QString qssPath;
@@ -75,6 +105,13 @@ void Interface::ChangeStyleSheet(QString str)
         setStyleSheet(QString::fromLatin1(f.readAll()));
 }
 
+/**
+ * @brief 语言切换处理
+ * @details 读取 system.ini 中 Language/UseLanguage 值，与 m_strLan 比对。
+ *          若不同，则通过 LanguageFilePath 构造 .qm 文件路径，创建/加载 QTranslator 并安装到 QApplication。
+ *          成功加载后更新 m_strLan。
+ * @note 若翻译文件不存在，则不进行任何操作。
+ */
 void Interface::onLanguageChange()
 {
     QSettings s(QCoreApplication::applicationDirPath() + "/system.ini", QSettings::IniFormat);
@@ -95,6 +132,15 @@ void Interface::onLanguageChange()
     m_strLan = lan;
 }
 
+/**
+ * @brief 构造翻译文件路径
+ * @param[in] appDirPath 应用程序目录
+ * @param[in] moudleName 模块名
+ * @return 翻译文件的绝对路径
+ * @details 先调用 getCurrentLanguage 获取当前语言标识，再读取 Language/languages.ini
+ *          中 LanguageName 分组下对应语言的 flag 值，最终拼接为
+ *          appDirPath/Language/moudleName_flag.qm。
+ */
 QString Interface::LanguageFilePath(QString appDirPath, QString moudleName)
 {
     QString language = getCurrentLanguage(appDirPath);
@@ -103,12 +149,24 @@ QString Interface::LanguageFilePath(QString appDirPath, QString moudleName)
     return appDirPath + "/Language/" + moudleName + "_" + flag + ".qm";
 }
 
+/**
+ * @brief 获取当前语言配置
+ * @param[in] appDirPath 应用程序目录
+ * @return 当前语言字符串
+ * @details 读取 appDirPath/System.ini 中 Language/UseLanguage 的值。
+ */
 QString Interface::getCurrentLanguage(QString appDirPath)
 {
     QSettings ini(appDirPath + "/System.ini", QSettings::IniFormat);
     return ini.value("Language/UseLanguage").toString();
 }
 
+/**
+ * @brief 鼠标按下事件
+ * @param[in] e 鼠标事件
+ * @details 判断点击位置是否在 TitleDecoration_W 控件几何范围内且为左键。
+ *          若满足条件，设置 isPressedWidget 为 true，并计算全局坐标与窗体左上角偏移量 MoveP。
+ */
 void Interface::mousePressEvent(QMouseEvent* e)
 {
     QRect r = ui->TitleDecoration_W->geometry();
@@ -119,6 +177,12 @@ void Interface::mousePressEvent(QMouseEvent* e)
     }
 }
 
+/**
+ * @brief 鼠标移动事件
+ * @param[in] e 鼠标事件
+ * @details 当 isPressedWidget 为 true 且为左键拖动时，根据 e->globalPos() - MoveP
+ *          计算新位置并调用 move() 移动窗体。
+ */
 void Interface::mouseMoveEvent(QMouseEvent* e)
 {
     if (isPressedWidget && e->buttons() == Qt::LeftButton) {
@@ -127,12 +191,23 @@ void Interface::mouseMoveEvent(QMouseEvent* e)
     }
 }
 
+/**
+ * @brief 鼠标释放事件
+ * @param[in] e 鼠标事件
+ * @details 将 isPressedWidget 重置为 false，结束拖动状态。
+ */
 void Interface::mouseReleaseEvent(QMouseEvent* e)
 {
     Q_UNUSED(e);
     isPressedWidget = false;
 }
 
+/**
+ * @brief Qt 变更事件
+ * @param[in] e 事件对象
+ * @details 仅处理 QEvent::LanguageChange：调用 onLanguageChange() 加载翻译，
+ *          并调用 ui->retranslateUi(this) 刷新界面文本。
+ */
 void Interface::changeEvent(QEvent* e)
 {
     switch (e->type()) {
@@ -145,6 +220,12 @@ void Interface::changeEvent(QEvent* e)
     }
 }
 
+/**
+ * @brief 关闭事件
+ * @param[in] e 关闭事件
+ * @details 将当前窗体的 X、Y 坐标写入 InterfaceLocation.ini 中
+ *          emptyExampleWithUI/PosX 与 PosY，供下次启动恢复位置。
+ */
 void Interface::closeEvent(QCloseEvent* e)
 {
     Q_UNUSED(e);
@@ -155,17 +236,33 @@ void Interface::closeEvent(QCloseEvent* e)
     ini.setValue("emptyExampleWithUI/PosY", pos().y());
 }
 
+/**
+ * @brief 修改当前皮肤（槽函数）
+ * @param[in] str 新皮肤名称
+ * @details 直接调用 ChangeStyleSheet 应用新皮肤样式。
+ */
 void Interface::ModifyCurentSkin(QString str)
 {
     ChangeStyleSheet(str);
 }
 
+/**
+ * @brief 关闭按钮槽函数
+ * @details 先调用 RunCallbackFunction(m_strDllPath, 0) 通知宿主程序关闭状态，
+ *          再调用 close() 关闭窗体。
+ */
 void Interface::CloseButton()
 {
     RunCallbackFunction(m_strDllPath, 0);
     close();
 }
 
+/**
+ * @brief 运行按钮槽函数
+ * @details 调用 logic.execute() 执行业务逻辑。
+ *          若返回 false，弹出 QMessageBox::critical 显示错误信息。
+ *          若成功，调用 updateResultDisplay() 刷新结果表格。
+ */
 void Interface::OnRunButtonClicked()
 {
     if (!logic.execute()) {
@@ -175,6 +272,12 @@ void Interface::OnRunButtonClicked()
     updateResultDisplay();
 }
 
+/**
+ * @brief 初始化结果表格
+ * @details 创建 QStandardItemModel，设置 7 列（Index, LayerName, ObjectID_1, Position_1,
+ *          ObjectID_2, Position_2, Coverage），绑定到 tableView。
+ *          配置表头拉伸、整行选择、只读模式，并应用深色主题 QSS 样式。
+ */
 void Interface::initResultTable()
 {
     m_resultModel = new QStandardItemModel(this);
@@ -214,6 +317,15 @@ void Interface::initResultTable()
         "QScrollBar::sub-page:vertical { background: #353639; }");
 }
 
+/**
+ * @brief 更新结果展示
+ * @details 从 logic.results() 获取最新碰撞检测结果：
+ *          1. 更新 TotalLabel 显示总记录数。
+ *          2. 遍历结果，逐行逐列设置 QStandardItem 文本。
+ *             若某单元格 item 不存在则新建。
+ *          3. 第 6 列（Coverage）格式化为保留两位小数的百分比字符串。
+ *          4. 若旧行数大于新行数，删除多余行以保持表格与结果数量一致。
+ */
 void Interface::updateResultDisplay()
 {
     const auto& results = logic.results();
