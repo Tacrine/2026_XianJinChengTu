@@ -43,13 +43,7 @@ Interface::Interface(QWidget* parent, QString dllPath)
     connect(ui->Close, &QToolButton::clicked, this, &Interface::CloseButton);
     connect(ui->Run, &QPushButton::clicked, this, &Interface::OnRunButtonClicked);
 
-    ui->Run->setStyleSheet(
-        "QPushButton { font-family: Segoe UI; font-size: 13px; color: #4E3413; "
-        "border-image: url(:/new/prefix1/GoldIcon/big_button.png); }"
-        "QPushButton:hover { color: #835D2C; border-image: url(:/new/prefix1/GoldIcon/big_button.png); }"
-        "QPushButton:pressed { color: #835D2C; border-image: url(:/new/prefix1/GoldIcon/big_button.png); }"
-        "QPushButton:disabled { color: rgba(78, 52, 19, 0.5); "
-        "border-image: url(:/new/prefix1/GoldIcon/big_button_disable.png); }");
+    updateRunButtonStyle();
 
     initResultTable();
     onLanguageChange();
@@ -243,7 +237,9 @@ void Interface::closeEvent(QCloseEvent* e)
  */
 void Interface::ModifyCurentSkin(QString str)
 {
+    usedSkin = str;
     ChangeStyleSheet(str);
+    updateRunButtonStyle();
 }
 
 /**
@@ -356,4 +352,53 @@ void Interface::updateResultDisplay()
 
     if (oldRowCount > newRowCount)
         m_resultModel->removeRows(newRowCount, oldRowCount - newRowCount);
+}
+
+/**
+ * @brief 根据当前皮肤主题更新 Run 按钮样式
+ * @details 依据 usedSkin 的值切换按钮背景图路径和文字颜色：
+ *          - BlackGold -> GoldIcon，深棕文字
+ *          - Deongaree -> BlueIcon，白色文字
+ *          - Pink      -> PinkIcon，白色文字
+ *          - Plain     -> WhiteIcon，白色文字
+ */
+void Interface::updateRunButtonStyle()
+{
+    QString iconPath;
+    QString normalColor;
+    QString hoverColor;
+    QString disabledColor;
+
+    if (usedSkin == "BlackGold") {
+        iconPath = "GoldIcon";
+        normalColor = "#4E3413";
+        hoverColor = "#835D2C";
+        disabledColor = "rgba(78, 52, 19, 0.5)";
+    } else if (usedSkin == "Deongaree") {
+        iconPath = "BlueIcon";
+        normalColor = "#FFFFFF";
+        hoverColor = "#868c93";
+        disabledColor = "rgba(255, 255, 255, 0.5)";
+    } else if (usedSkin == "Pink") {
+        iconPath = "PinkIcon";
+        normalColor = "white";
+        hoverColor = "#ffc4d9";
+        disabledColor = "rgba(255, 255, 255, 0.5)";
+    } else if (usedSkin == "Plain") {
+        iconPath = "WhiteIcon";
+        normalColor = "white";
+        hoverColor = "#ADD2F9";
+        disabledColor = "#ADD2F9";
+    } else {
+        return;
+    }
+
+    ui->Run->setStyleSheet(
+        QString("QPushButton { font-family: Segoe UI; font-size: 13px; color: %1; "
+                "border-image: url(:/new/prefix1/%2/big_button.png); }"
+                "QPushButton:hover { color: %3; border-image: url(:/new/prefix1/%2/big_button.png); }"
+                "QPushButton:pressed { color: %3; border-image: url(:/new/prefix1/%2/big_button.png); }"
+                "QPushButton:disabled { color: %4; "
+                "border-image: url(:/new/prefix1/%2/big_button_disable.png); }")
+            .arg(normalColor, iconPath, hoverColor, disabledColor));
 }

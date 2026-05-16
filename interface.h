@@ -184,6 +184,13 @@ private:
      *          动态增删行以匹配结果数量，并更新 TotalLabel。
      */
     void updateResultDisplay();
+
+    /**
+     * @brief 根据当前皮肤主题更新 Run 按钮样式
+     * @details 读取 usedSkin，动态切换按钮背景图（big_button.png / big_button_disable.png）
+     *          及文字颜色，保证与各主题 QSS 风格一致。
+     */
+    void updateRunButtonStyle();
 };
 
 #endif // INTERFACE_H
