@@ -160,6 +160,9 @@ private slots:
     /** @brief 槽函数：运行按钮点击响应，调用逻辑执行并刷新结果表格 */
     void OnRunButtonClicked();
 
+    /** @brief 槽函数：表格行点击响应，跳转视角到违规对象(取 ObjectID 较小者坐标) */
+    void OnResultTableRowClicked(const QModelIndex& index);
+
 private:
     Ui::Interface* ui;                  /**< @brief UI 设计器生成的界面指针 */
     logic* m_logic;                  /**< @brief 业务逻辑处理对象 */

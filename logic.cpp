@@ -581,3 +581,52 @@ void logic::clearResults()
     // 不需要额外清理，LineInfo 的 shapeCounter 已在 clearShapeResources 中释放
     m_results.clear();
 }
+
+bool logic::jumpToViolation(int resultIndex)
+{
+    if (resultIndex < 0 || resultIndex >= static_cast<int>(m_results.size())) {
+        qDebug() << "Feat: jumpToViolation: invalid resultIndex=" << resultIndex;
+        return false;
+    }
+
+    const CollisionResult& res = m_results[resultIndex];
+
+    // 取 ObjectID 较小者的中心坐标作为跳转目标(任务 14 要求)
+    int targetObjId;
+    double targetX, targetY;
+    if (res.objectId1 <= res.objectId2) {
+        targetObjId = res.objectId1;
+        targetX = res.centerX1;
+        targetY = res.centerY1;
+    } else {
+        targetObjId = res.objectId2;
+        targetX = res.centerX2;
+        targetY = res.centerY2;
+    }
+
+    qDebug() << "Feat: jumpToViolation: index=" << res.index
+             << "targetObj=" << targetObjId
+             << "pos=(" << targetX << "," << targetY << ")";
+
+    // 1. 取消之前的高亮
+    m_vSDK.vSDK_Display_UnHighlight2Features();
+
+    // 2. 高亮目标对象(用醒目红色)
+    const int TOP_LAYER_ID = m_layerId;  // 提取时记录的 TOP 层 ID
+    const int objCount = 1;
+    int objIdArr[1] = { targetObjId };
+    vSDK::TAG_COLOR hlColor;
+    hlColor.tag_nRed = 255; hlColor.tag_nGreen = 0;
+    hlColor.tag_nBlue = 0;  hlColor.tag_nAlpha = 255;
+    m_vSDK.vSDK_Display_Highlight2FeaturesByObjectId(
+        TOP_LAYER_ID, objCount, objIdArr, hlColor);
+
+    // 3. 跳转视角到目标坐标
+    m_vSDK.vSDK_Display_Goto(targetX, targetY);
+
+    // 4. 刷新显示
+    m_vSDK.vSDK_Display_Refresh();
+
+    qDebug() << "Feat: jumpToViolation done";
+    return true;
+}

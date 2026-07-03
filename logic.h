@@ -52,6 +52,10 @@ public:
     bool execute();
     int run();
 
+    // 跳转定位到指定违规检测结果(取 ObjectID 较小者的中心坐标)
+    // resultIndex: m_results 中的下标(0-based)
+    bool jumpToViolation(int resultIndex);
+
     const std::vector<CollisionResult>& results() const { return m_results; }
     QString lastError() const { return m_lastError; }
 

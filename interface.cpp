@@ -7,6 +7,7 @@
 #include <QMessageBox>
 #include <QHeaderView>
 #include <QFile>
+#include <QDebug>
 
 /**
  * @brief 构造函数实�?
@@ -42,6 +43,8 @@ Interface::Interface(QWidget* parent, QString dllPath)
 
     connect(ui->Close, &QToolButton::clicked, this, &Interface::CloseButton);
     connect(ui->Run, &QPushButton::clicked, this, &Interface::OnRunButtonClicked);
+    // ??????????????
+    connect(ui->tableView, &QTableView::clicked, this, &Interface::OnResultTableRowClicked);
 
     m_logic = new logic(this);
 
@@ -269,6 +272,15 @@ void Interface::OnRunButtonClicked()
         return;
     }
     updateResultDisplay();
+}
+
+void Interface::OnResultTableRowClicked(const QModelIndex& index)
+{
+    if (!index.isValid()) return;
+    // index.row() ?? m_results ???(0-based)
+    if (!m_logic->jumpToViolation(index.row())) {
+        qDebug() << "Feat: jumpToViolation failed for row" << index.row();
+    }
 }
 
 /**
