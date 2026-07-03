@@ -37,4 +37,4 @@ RESOURCES += \
 # 修改至vSDK.dll相同目录
 DESTDIR = $$quote(D:\DFX MetaLab\DFX MetaLab)
 # 修改dll动态库名
-TARGET = emptyExampleWithUI
+TARGET = Final_Dev
