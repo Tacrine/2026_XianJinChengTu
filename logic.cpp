@@ -11,7 +11,7 @@ void logic::Init()
     QString exePath = QApplication::applicationDirPath();
     vSDK.vSDK_Init(exePath.toStdString().c_str());
     // 获取Job指针
-    vSDK.vSDK_Get_CurrentJob(Job);
+    vSDK.vSDK_GetCurrentJob(Job);
     // 获取Pcb指针
     vSDK.vSDK_Job_GetCurrentPcb(Job, Pcb);
     // 获取Board指针
