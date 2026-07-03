@@ -56,8 +56,10 @@ bool logic::execute()
     // 任务要求"轮廓模式"，对应 SDK 的混合模式 MIX=3(绘制模式)
     m_vSDK.vSDK_Display_SetObjectMode(vSDK::OBJECTVE_MODE_MIX);
     qDebug() << "Feat: Object mode set to MIX(contour/outline)";
-    m_vSDK.vSDK_Display_SetSelectMode(1);  // 对象模式
-    qDebug() << "Feat: Select mode set to 1(object mode)";
+    m_vSDK.vSDK_Display_SetSelectMode(5);  // 选择模式(1基索引): 1=光标, 2=元件, 3=引脚/via, 4=信号, 5=对象
+    int actualSelMode = -1;
+    m_vSDK.vSDK_Display_GetSelectMode(&actualSelMode);
+    qDebug() << "Feat: Select mode set to 5(object mode), actual=" << actualSelMode;
 
     // 3. 查找 TOP 层（层名=TOP，层类型=ltELECTRICAL，层侧面=lsTOP）
     int topLayerId = findTopLayerId();
