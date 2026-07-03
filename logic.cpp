@@ -52,10 +52,12 @@ bool logic::execute()
     // 2. 额外操作：关闭元件显示、对象模式、轮廓模式
     m_vSDK.vSDK_Display_SetPartDisplay(false);
     qDebug() << "Feat: Part display disabled";
-    m_vSDK.vSDK_Display_SetObjectMode(vSDK::OBJECTIVE_MODE_LINE);  // 轮廓模式=4
-    qDebug() << "Feat: Object mode set to LINE(contour)";
-    m_vSDK.vSDK_Display_SetSelectMode(1);  // 对象模式，枚举值待后续确认
-    qDebug() << "Feat: Select mode set to 1(object mode), enum to confirm later";
+    // 枚举值: 1=填充FILL, 2=透明TRANSPARENT, 3=混合MIX(=绘制=轮廓), 4=轨迹LINE
+    // 任务要求"轮廓模式"，对应 SDK 的混合模式 MIX=3(绘制模式)
+    m_vSDK.vSDK_Display_SetObjectMode(vSDK::OBJECTVE_MODE_MIX);
+    qDebug() << "Feat: Object mode set to MIX(contour/outline)";
+    m_vSDK.vSDK_Display_SetSelectMode(1);  // 对象模式
+    qDebug() << "Feat: Select mode set to 1(object mode)";
 
     // 3. 查找 TOP 层（层名=TOP，层类型=ltELECTRICAL，层侧面=lsTOP）
     int topLayerId = findTopLayerId();
