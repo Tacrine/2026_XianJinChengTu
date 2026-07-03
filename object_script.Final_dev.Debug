@@ -1,0 +1,10 @@
+debug/changestylethread.o
+debug/emptyExampleWithUI.o
+debug/interface.o
+debug/logic.o
+debug/toolraattri.o
+debug/vSDK.o
+debug/qrc_Resource.o
+debug/moc_changestylethread.o
+debug/moc_interface.o
+debug/moc_logic.o

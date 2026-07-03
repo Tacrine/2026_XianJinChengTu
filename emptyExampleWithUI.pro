@@ -13,14 +13,17 @@ SOURCES += \
         emptyExampleWithUI.cpp \
         interface.cpp \
         logic.cpp \
+        toolraattri.cpp \
         vSDK.cpp
 
 HEADERS += \
         changestylethread.h \
+        drawDataStruct.h \
         emptyExampleWithUI.h \
         emptyExampleWithUI_global.h \
         interface.h \
         logic.h \
+        toolraattri.h \
         vSDK.h
 
 unix {
@@ -35,6 +38,6 @@ RESOURCES += \
     Resource.qrc
 
 # 修改至vSDK.dll相同目录
-DESTDIR = $$quote(D:\DFX MetaLab\DFX MetaLab)
+DESTDIR = $$quote(F:\VayoPro\DFX MetaLab)
 # 修改dll动态库名
-TARGET = emptyExampleWithUI
+TARGET = Final_dev

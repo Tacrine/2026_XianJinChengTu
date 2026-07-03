@@ -1,0 +1,10 @@
+release/changestylethread.o
+release/emptyExampleWithUI.o
+release/interface.o
+release/logic.o
+release/toolraattri.o
+release/vSDK.o
+release/qrc_Resource.o
+release/moc_changestylethread.o
+release/moc_interface.o
+release/moc_logic.o
