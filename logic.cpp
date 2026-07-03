@@ -1,41 +1,31 @@
 #include "logic.h"
-#include "interface.h"
 #include "toolraattri.h"
+#include "interface.h"
 #include <QDebug>
 #include <QApplication>
 #include <QFileInfo>
 #include <set>
+#include <map>
 #include <utility>
+#include <algorithm>
+#include <cstring>
+#include <tuple>
 
 #ifndef PI
 #define PI 3.14159265358979323846
 #endif
 
-/**
- * @brief 构造函数
- * @param[in] parent 父对象指针
- * @details 仅调用 QObject 基类构造函数，未初始化任何 vSDK 资源。
- */
+int logic::s_layerObjectCount = 0;
+
 logic::logic(QWidget* parent) : QObject(parent)
 {
 }
 
-/**
- * @brief 析构函数
- * @details 调用 clearResults(m_results) 确保所有 ShapeCounter 资源被释放，
- *          防止内存泄漏。
- */
 logic::~logic()
 {
-    clearResults(m_results);
+    clearResults();
 }
 
-/**
- * @brief 启动界面
- * @return 固定返回 0
- * @details 将父对象转换为 QWidget，创建 Interface 实例并传入 DLL 路径。
- *          设置 Qt::WA_DeleteOnClose 属性后显示窗口。
- */
 int logic::run()
 {
     Interface* w = new Interface(qobject_cast<QWidget*>(parent()), m_dllPath);
@@ -44,29 +34,14 @@ int logic::run()
     return 0;
 }
 
-/**
- * @brief 执行业务主流程
- * @return true 成功，false 失败
- * @details 按以下顺序执行：
- *          1. 清空上次结果与错误信息。
- *          2. initSDK：初始化 vSDK 并获取 JOB_PTR / PCB_PTR / BOARD_PTR。
- *          3. checkLayerExists：若 CustomLayer 已存在则报错退出（避免重复创建）。
- *          4. findGerberLayer：查找名称含 "SPT" 的层，获取 layerId 与 layerName。
- *          5. extractGraphics：提取该层所有 Circle/Rectangle 图形信息。
- *          6. 若图形为空则返回失败。
- *          7. detectCollisions：执行碰撞检测，计算相交面积覆盖比例。
- *          8. 创建 CustomLayer 并将所有相交 ShapeCounter 写入该层。
- *          9. 将检测结果移入 m_results。
- * @retval true 全部步骤成功
- * @retval false 任一中间步骤失败，m_lastError 记录原因
- */
 bool logic::execute()
 {
     qDebug() << "Feat: === execute start ===";
 
-    clearResults(m_results);
+    clearResults();
     m_lastError.clear();
 
+    // 1. 初始化 SDK
     if (!initSDK()) {
         qDebug() << "Feat: initSDK failed";
         m_lastError = "vSDK initialization failed";
@@ -74,75 +49,58 @@ bool logic::execute()
     }
     qDebug() << "Feat: initSDK success";
 
-    if (checkLayerExists("CustomLayer")) {
-        qDebug() << "Feat: CustomLayer already exists, aborting";
-        m_lastError = "CustomLayer already exists!";
+    // 2. 额外操作：关闭元件显示、对象模式、轮廓模式
+    m_vSDK.vSDK_Display_SetPartDisplay(false);
+    qDebug() << "Feat: Part display disabled";
+    m_vSDK.vSDK_Display_SetObjectMode(vSDK::OBJECTIVE_MODE_LINE);  // 轮廓模式=4
+    qDebug() << "Feat: Object mode set to LINE(contour)";
+    m_vSDK.vSDK_Display_SetSelectMode(1);  // 对象模式，枚举值待后续确认
+    qDebug() << "Feat: Select mode set to 1(object mode), enum to confirm later";
+
+    // 3. 查找 TOP 层（层名=TOP，层类型=ltELECTRICAL，层侧面=lsTOP）
+    int topLayerId = findTopLayerId();
+    if (topLayerId < 0) {
+        qDebug() << "Feat: TOP layer not found";
+        m_lastError = "TOP layer (positive SG) not found";
         return false;
     }
-    qDebug() << "Feat: CustomLayer check passed";
+    m_layerId = topLayerId;
+    qDebug() << "Feat: TOP layer found, id=" << topLayerId;
 
-    QString layerName;
-    int layerId = findGerberLayer(layerName);
-    if (layerId < 0) {
-        qDebug() << "Feat: findGerberLayer failed";
-        m_lastError = "SPT.gbr layer not found in current project";
+    // 4. 提取 TOP 层所有线段图形
+    std::vector<LineInfo> lines;
+    if (!extractLines(topLayerId, lines)) {
+        qDebug() << "Feat: extractLines failed";
+        m_lastError = "Failed to extract line graphics";
         return false;
     }
-    m_gerberLayerId = layerId;
-    m_layerName = layerName;
-    qDebug() << "Feat: findGerberLayer success, layerId=" << layerId << "name=" << layerName;
+    qDebug() << "Feat: extractLines success, count=" << lines.size();
 
-    std::vector<GraphicInfo> graphics;
-    if (!extractGraphics(layerId, graphics)) {
-        qDebug() << "Feat: extractGraphics failed";
-        m_lastError = "Graphic extraction failed";
-        return false;
-    }
-    qDebug() << "Feat: extractGraphics success, count=" << graphics.size();
-
-    if (graphics.empty()) {
-        m_lastError = "No Circle or Rectangle graphics found";
+    if (lines.empty()) {
+        m_lastError = "No line graphics found in TOP layer";
         return false;
     }
 
+    // 5. 跨网络违规检测
     std::vector<CollisionResult> results;
-    if (!detectCollisions(graphics, results)) {
-        qDebug() << "Feat: detectCollisions failed";
-        m_lastError = "Collision detection failed";
+    if (!detectViolations(lines, results)) {
+        qDebug() << "Feat: detectViolations failed";
+        m_lastError = "Violation detection failed";
+        clearShapeResources(lines);
         return false;
     }
-    qDebug() << "Feat: detectCollisions success, collision count=" << results.size();
+    qDebug() << "Feat: detectViolations success, count=" << results.size();
 
-    int customLayerId = -1;
-    toolraattri::board_createLayer(BOARD_PTR, customLayerId, "CustomLayer");
-    qDebug() << "Feat: board_createLayer returned customLayerId=" << customLayerId;
-    if (customLayerId > 0) {
-        m_vSDK.vSDK_Board_UpdateLayerConfigFile(PCB_PTR, true);
-        for (const auto& res : results) {
-            if (res.intersectShapeCounter)
-                toolraattri::layerid_addShapeCounter(BOARD_PTR, customLayerId, res.intersectShapeCounter);
-        }
-        m_vSDK.vSDK_Display_ReloadLayer(customLayerId, true);
-        qDebug() << "Feat: CustomLayer created and shapes added";
-    }
+    // 6. 清理临时 ShapeCounter 资源
+    clearShapeResources(lines);
 
+    // 7. 保存结果
     m_results = std::move(results);
+
     qDebug() << "Feat: === execute end ===";
     return true;
 }
 
-/**
- * @brief 初始化 vSDK 环境
- * @return true 成功，false 失败
- * @details 依次调用：
- *          1. vSDK_Init：传入应用程序目录路径初始化 SDK。
- *          2. vSDK_GetCurrentJob：获取当前作业句柄 JOB_PTR。
- *          3. vSDK_Job_GetCurrentPcb：从 Job 获取 PCB 句柄 PCB_PTR。
- *          4. vSDK_Pcb_GetBoard：从 PCB 获取 Board 句柄 BOARD_PTR。
- *          每一步均检查结果是否为 1，任一失败即返回 false。
- * @retval true 所有指针均成功获取
- * @retval false 初始化链中某一步返回非 1
- */
 bool logic::initSDK()
 {
     int result = m_vSDK.vSDK_Init(QApplication::applicationDirPath().toStdString().c_str());
@@ -161,378 +119,465 @@ bool logic::initSDK()
     qDebug() << "Feat: vSDK_Pcb_GetBoard result=" << result << "Board=" << BOARD_PTR;
     if (result != 1) return false;
 
+    // 获取层名称
+    void* layer = nullptr;
+    result = m_vSDK.vSDK_Board_GetLayerByIndex(BOARD_PTR, 0, layer);
+    if (result == 1 && layer) {
+        char* name = nullptr;
+        m_vSDK.vSDK_Layer_GetLayerName(layer, name);
+        if (name) {
+            m_layerName = QFileInfo(QString::fromUtf8(name)).fileName();
+        }
+    }
+
     return true;
 }
 
-/**
- * @brief 检查层是否已存在
- * @param[in] layerName 待检查的层名称
- * @return true 已存在，false 不存在或查询失败
- * @details 遍历 Board 中所有层：
- *          1. 获取层总数。
- *          2. 逐层通过 vSDK_Board_GetLayerByIndex 获取层指针。
- *          3. 通过 vSDK_Layer_GetLayerName 获取层名并与 layerName 进行 strcmp 比对。
- *          4. 若匹配则返回 true。
- */
-bool logic::checkLayerExists(const QString& layerName)
+int logic::findTopLayerId()
 {
     int layerCount = 0;
     int result = m_vSDK.vSDK_Board_GetLayerListCount(BOARD_PTR, layerCount);
     if (result != 1) {
-        qDebug() << "Feat: checkLayerExists: get layer list failed, result=" << result;
-        return false;
+        qDebug() << "Feat: findTopLayerId: get layer count failed";
+        return -1;
     }
 
-    QByteArray targetBa = layerName.toUtf8();
-    qDebug() << "Feat: checkLayerExists: total layers=" << layerCount << ", search=" << layerName;
+    qDebug() << "Feat: findTopLayerId: total layers=" << layerCount;
 
     for (int i = 0; i < layerCount; ++i) {
         void* layer = nullptr;
         result = m_vSDK.vSDK_Board_GetLayerByIndex(BOARD_PTR, i, layer);
         if (result != 1 || !layer) continue;
 
+        // 获取层名
         char* name = nullptr;
         result = m_vSDK.vSDK_Layer_GetLayerName(layer, name);
-        if (name) {
-            qDebug() << "Feat:   layer" << i << "name=" << name;
-            if (strcmp(name, targetBa.data()) == 0) {
-                qDebug() << "Feat: checkLayerExists: matched!";
-                return true;
-            }
+        if (!name) continue;
+
+        QString qName = QString::fromUtf8(name);
+        qDebug() << "Feat: findTopLayerId: layer" << i << "name=" << qName;
+
+        // 筛选层名=TOP
+        if (!qName.contains("TOP", Qt::CaseInsensitive)) continue;
+
+        // 获取层类型（需为 ltELECTRICAL=0）
+        int layerType = -1;
+        result = m_vSDK.vSDK_Layer_GetLayerType(layer, layerType);
+        if (result != 1) continue;
+
+        // 获取层侧面（需为 lsTOP=1，正面 SG 层）
+        int layerSide = -1;
+        result = m_vSDK.vSDK_Layer_GetLayerSide(layer, layerSide);
+        if (result != 1) continue;
+
+        qDebug() << "Feat: findTopLayerId: candidate type=" << layerType << "side=" << layerSide;
+
+        // ltELECTRICAL=0 且 lsTOP=1 => 正 SG 层
+        if (layerType == 0 && layerSide == 1) {
+            int layerId = -1;
+            m_vSDK.vSDK_Layer_GetLayerID(layer, layerId);
+            m_layerName = QFileInfo(qName).fileName();
+            qDebug() << "Feat: findTopLayerId: matched layerId=" << layerId << "name=" << m_layerName;
+            return layerId;
         }
     }
-    qDebug() << "Feat: checkLayerExists: not found";
-    return false;
-}
 
-/**
- * @brief 查找 SPT Gerber 层
- * @param[out] outLayerName 若找到，接收该层名称（取 QFileInfo::fileName 简化名）
- * @return 层 ID（>0），未找到返回 -1
- * @details 遍历 Board 所有层，通过 vSDK_Layer_GetLayerName 获取名称。
- *          使用 QString::contains("SPT", Qt::CaseInsensitive) 进行大小写不敏感匹配。
- *          匹配成功后通过 vSDK_Layer_GetLayerID 读取层 ID，并将文件名部分写入 outLayerName。
- */
-int logic::findGerberLayer(QString& outLayerName)
-{
-    int layerCount = 0;
-    int result = m_vSDK.vSDK_Board_GetLayerListCount(BOARD_PTR, layerCount);
-    if (result != 1) return -1;
-
-    for (int i = 0; i < layerCount; ++i) {
-        void* layer = nullptr;
-        result = m_vSDK.vSDK_Board_GetLayerByIndex(BOARD_PTR, i, layer);
-        if (result != 1 || !layer) continue;
-
-        char* name = nullptr;
-        result = m_vSDK.vSDK_Layer_GetLayerName(layer, name);
-        if (name) {
-            QString qName = QString::fromUtf8(name);
-            qDebug() << "Feat: findGerberLayer: layer" << i << "name=" << qName;
-            if (qName.contains("SPT", Qt::CaseInsensitive)) {
-                int layerId = -1;
-                m_vSDK.vSDK_Layer_GetLayerID(layer, layerId);
-                outLayerName = QFileInfo(qName).fileName();
-                qDebug() << "Feat: findGerberLayer: matched layerId=" << layerId << "fileName=" << outLayerName;
-                return layerId;
-            }
-        }
-    }
+    qDebug() << "Feat: findTopLayerId: not found";
     return -1;
 }
 
-/**
- * @brief 提取指定层的图形信息
- * @param[in] layerId 目标层 ID
- * @param[out] graphics 提取出的 GraphicInfo 列表
- * @return true 提取成功，false 提取失败
- * @details 提取流程：
- *          1. 加载目标层。
- *          2. 获取层内对象总数 objCount。
- *          3. 对每个对象索引 i：
- *             a. 首先尝试直接获取 shape 指针。
- *             b. 若失败，创建 ShapeCounter 并通过 vSDK_Layer_GetLayerObjectToShapeConter 间接获取。
- *             c. 若仍失败则跳过该对象。
- *          4. 获取 shapeType，若为 "Circle" 则读取圆心、直径并计算面积（PI*r^2）。
- *             若为 "Rectangle" 则读取中心、长宽并计算面积（length*width）。
- *             其他类型记录包围盒与面积，shapeType 置 0。
- *          5. 统一读取包围盒，销毁 shape，将 GraphicInfo 加入列表。
- * @note objectId 统一设置为 i+1，与层内对象索引一致。
- */
-bool logic::extractGraphics(int layerId, std::vector<GraphicInfo>& graphics)
+bool logic::extractLines(int layerId, std::vector<LineInfo>& lines)
 {
+    // 加载层
     m_vSDK.vSDK_Layer_LoadLayerByLayerID(BOARD_PTR, layerId);
 
     int objCount = 0;
     int result = m_vSDK.vSDK_Layer_GetLayerObjectCount(BOARD_PTR, layerId, objCount);
-    if (result != 1) return false;
-
-    for (int i = 0; i < objCount; ++i) {
-        void* shape = nullptr;
-        int mirror = 0, dcodeId = -1;
-        double angle = 0.0;
-
-        result = m_vSDK.vSDK_Layer_GetLayerObjectShapeByIndex(BOARD_PTR, layerId, i, 0, mirror, angle, dcodeId, shape);
-        if (result != 1 || !shape) {
-            void* sc = nullptr;
-            m_vSDK.vSDK_CreateShapeConter(sc);
-            result = m_vSDK.vSDK_Layer_GetLayerObjectToShapeConter(BOARD_PTR, 1, i + 1, layerId, i + 1, 0, sc);
-            if (result == 1) {
-                int scCount = 0;
-                m_vSDK.vSDK_ShapeConter_GetShapeCount(sc, scCount);
-                if (scCount > 0) {
-                    void* scShape = nullptr;
-                    m_vSDK.vSDK_ShapeConter_GetShapeByIndex(sc, 0, scShape);
-                    if (scShape) shape = scShape;
-                }
-            }
-            m_vSDK.vSDK_Delete_ShapeConter(sc);
-            if (!shape) continue;
-        }
-
-        char* shapeType = nullptr;
-        m_vSDK.vSDK_Shape_GetShapeType(shape, shapeType);
-        if (!shapeType) {
-            m_vSDK.vSDK_Shape_DestroyShape(shape);
-            continue;
-        }
-
-        GraphicInfo info;
-        info.objectId = i + 1;
-        bool posNeg = true, filled = true;
-
-        if (strcmp(shapeType, "Circle") == 0) {
-            double x = 0.0, y = 0.0, diameter = 0.0;
-            m_vSDK.vSDK_Shape_GetShapeDataByCircle(shape, x, y, diameter, posNeg, filled);
-            info.shapeType = 1;
-            info.centerX = x;
-            info.centerY = y;
-            info.diameter = diameter;
-            info.area = PI * (diameter / 2.0) * (diameter / 2.0);
-        } else if (strcmp(shapeType, "Rectangle") == 0) {
-            double cx = 0.0, cy = 0.0, length = 0.0, width = 0.0;
-            m_vSDK.vSDK_Shape_GetShapeDataByRectangle(shape, cx, cy, length, width, posNeg, filled);
-            info.shapeType = 2;
-            info.centerX = cx;
-            info.centerY = cy;
-            info.length = length;
-            info.width = width;
-            info.area = length * width;
-        } else {
-            info.shapeType = 0;
-            m_vSDK.vSDK_Shape_GetShapeBox(shape, info.minX, info.minY, info.maxX, info.maxY);
-            m_vSDK.vSDK_Shape_GetShapeArea(shape, info.area);
-            info.centerX = (info.minX + info.maxX) / 2.0;
-            info.centerY = (info.minY + info.maxY) / 2.0;
-            m_vSDK.vSDK_Shape_DestroyShape(shape);
-            graphics.push_back(info);
-            continue;
-        }
-
-        m_vSDK.vSDK_Shape_GetShapeBox(shape, info.minX, info.minY, info.maxX, info.maxY);
-        m_vSDK.vSDK_Shape_DestroyShape(shape);
-        graphics.push_back(info);
+    if (result != 1) {
+        qDebug() << "Feat: extractLines: get object count failed";
+        return false;
     }
 
-    return true;
-}
-
-/**
- * @brief 碰撞检测与覆盖比例计算
- * @param[in] graphics 提取的图形信息列表
- * @param[out] results 输出的碰撞结果列表
- * @return true 检测完成（当前实现恒返回 true）
- * @details 核心算法步骤如下：
- *          1. 重新加载目标层。
- *          2. 将所有对象按奇偶 ID 分别加入 sc1 与 sc2 两个 ShapeCounter。
- *          3. 调用 vSDK_ShapeConter_GetTouch 获取所有空间接触对 touchList。
- *          4. 使用 std::set<std::pair<int,int>> processedPairs 去重，避免同一对对象重复输出。
- *          5. 构建 gidMap（vector 索引为 objectId），快速定位 GraphicInfo。
- *          6. 遍历每个接触对：
- *             a. 读取 Aobj、Bobj，排除 id1 == id2 的自碰撞。
- *             b. 使用 qMin/qMax 规范化键值，检查 processedPairs。
- *             c. 通过 gidMap 获取 GraphicInfo 指针，若任一缺失则跳过。
- *             d. 为两个对象分别创建临时 ShapeCounter（tempSc1/tempSc2）。
- *             e. 调用 vSDK_ShapeConter_GetIntersection 获取相交形状 scIntersect。
- *             f. 通过 calcShapeCounterArea 计算相交面积 intersectArea。
- *             g. 计算并集面积 unionArea = ga->area + gb->area - intersectArea。
- *             h. 若 unionArea > 1e-12，coverage = (intersectArea / unionArea) * 100.0。
- *             i. 填充 CollisionResult，若相交面积大于 1e-12 则保留 scIntersect 句柄。
- *             j. 清理临时 ShapeCounter，若 scIntersect 未被接管则销毁。
- *          7. 清理 sc1、sc2、touchList。
- * @note 奇偶分离是为了利用 vSDK 的批量接触检测接口；processedPairs 保证结果唯一性。
- */
-bool logic::detectCollisions(const std::vector<GraphicInfo>& graphics, std::vector<CollisionResult>& results)
-{
-    m_vSDK.vSDK_Layer_LoadLayerByLayerID(BOARD_PTR, m_gerberLayerId);
-
-    int objCount = -1;
-    m_vSDK.vSDK_Layer_GetLayerObjectCount(BOARD_PTR, m_gerberLayerId, objCount);
-    qDebug() << "Feat: layer object count=" << objCount;
-
-    void* sc1 = nullptr;
-    void* sc2 = nullptr;
-    m_vSDK.vSDK_CreateShapeConter(sc1);
-    m_vSDK.vSDK_CreateShapeConter(sc2);
+    qDebug() << "Feat: extractLines: layer" << layerId << "object count=" << objCount;
+    s_layerObjectCount = objCount;
 
     for (int i = 0; i < objCount; ++i) {
         int objId = i + 1;
-        if (objId % 2 == 1)
-            m_vSDK.vSDK_Layer_GetLayerObjectToShapeConter(BOARD_PTR, 1, objId, m_gerberLayerId, objId, 0, sc1);
-        else
-            m_vSDK.vSDK_Layer_GetLayerObjectToShapeConter(BOARD_PTR, 1, objId, m_gerberLayerId, objId, 0, sc2);
-    }
 
-    void* touchList = nullptr;
-    int touchNum = -1;
-    m_vSDK.vSDK_Create_CALC_OBJTOOBJ_DIS_List(touchList);
-    m_vSDK.vSDK_ShapeConter_GetTouch(sc1, sc2, touchList, touchNum);
-    qDebug() << "Feat: GetTouch result num=" << touchNum;
-
-    std::set<std::pair<int, int>> processedPairs;
-    int collisionIndex = 1;
-
-    std::vector<const GraphicInfo*> gidMap(objCount + 1, nullptr);
-    for (const auto& g : graphics)
-        gidMap[g.objectId] = &g;
-
-    for (int i = 0; i < touchNum; ++i) {
-        int Aobj = -1, Bobj = -1;
-        double a, b, c, d, dis;
-        m_vSDK.vSDK_CALC_OBJTOOBJ_DIS_List_GetValueByIndex(touchList, i, Aobj, a, b, Bobj, c, d, dis);
-
-        int id1 = Bobj;
-        int id2 = Aobj;
-        if (id1 == id2) continue;
-
-        auto pairKey = std::make_pair(qMin(id1, id2), qMax(id1, id2));
-        if (processedPairs.count(pairKey)) continue;
-        processedPairs.insert(pairKey);
-
-        const GraphicInfo* ga = gidMap[id1];
-        const GraphicInfo* gb = gidMap[id2];
-        if (!ga || !gb) continue;
-
-        void* tempSc1 = nullptr;
-        void* tempSc2 = nullptr;
-        m_vSDK.vSDK_CreateShapeConter(tempSc1);
-        m_vSDK.vSDK_CreateShapeConter(tempSc2);
-        m_vSDK.vSDK_Layer_GetLayerObjectToShapeConter(BOARD_PTR, 1, id1, m_gerberLayerId, id1, 0, tempSc1);
-        m_vSDK.vSDK_Layer_GetLayerObjectToShapeConter(BOARD_PTR, 1, id2, m_gerberLayerId, id2, 0, tempSc2);
-
-        void* scIntersect = nullptr;
-        m_vSDK.vSDK_CreateShapeConter(scIntersect);
-        m_vSDK.vSDK_ShapeConter_GetIntersection(tempSc1, tempSc2, scIntersect);
-
-        double intersectArea = calcShapeCounterArea(scIntersect);
-        double unionArea = ga->area + gb->area - intersectArea;
-        double ratio = 0.0;
-        if (unionArea > 1e-12)
-            ratio = (intersectArea / unionArea) * 100.0;
-
-        CollisionResult res;
-        res.index = collisionIndex++;
-        res.layerName = m_layerName;
-        res.objectId1 = id1;
-        res.position1 = QString("(%1,%2)").arg(ga->centerX, 0, 'f', 6).arg(ga->centerY, 0, 'f', 6);
-        res.objectId2 = id2;
-        res.position2 = QString("(%1,%2)").arg(gb->centerX, 0, 'f', 6).arg(gb->centerY, 0, 'f', 6);
-        res.coverage = ratio;
-
-        if (intersectArea > 1e-12) {
-            res.intersectShapeCounter = scIntersect;
-            scIntersect = nullptr;
+        // 先用整数类型过滤：跳过非几何对象(11=Text,12=Image)
+        int shapeTypeNum = 0;
+        result = m_vSDK.vSDK_Layer_GetLayerObjectType(BOARD_PTR, layerId, i, shapeTypeNum);
+        if (result != 1) {
+            qDebug() << "Feat: extractLines: object" << objId << "get type failed";
+            continue;
+        }
+        if (shapeTypeNum == 11 || shapeTypeNum == 12) {
+            qDebug() << "Feat: extractLines: object" << objId << "type=" << shapeTypeNum << "skipped(text/image)";
+            continue;
         }
 
-        results.push_back(res);
-
-        qDebug() << "Feat: Collision" << res.index
-                 << "- ObjectID_1=" << id1 << "Pos_1=" << res.position1
-                 << "ObjectID_2=" << id2 << "Pos_2=" << res.position2
-                 << "Coverage=" << QString("%1%").arg(res.coverage, 0, 'f', 2);
-
-        if (scIntersect) {
-            clearShapeCounterShapes(scIntersect);
-            m_vSDK.vSDK_Delete_ShapeConter(scIntersect);
+        // 获取 NetID(用于跨网络分组)
+        int netId = 0;
+        result = m_vSDK.vSDK_Layer_GetLayerObjectNetID(BOARD_PTR, layerId, objId, netId);
+        if (result != 1) {
+            qDebug() << "Feat: extractLines: object" << objId << "get netId failed";
+            continue;
         }
-        m_vSDK.vSDK_Delete_ShapeConter(tempSc1);
-        m_vSDK.vSDK_Delete_ShapeConter(tempSc2);
+
+        // 取原生 shape 句柄(用于 vSDK_Shape_GetShapeType 字符串判别)
+        void* shape = nullptr;
+        int mirror = 0, dcodeId = -1;
+        double angle = 0.0;
+        result = m_vSDK.vSDK_Layer_GetLayerObjectShapeByIndex(BOARD_PTR, layerId, i, 0, mirror, angle, dcodeId, shape);
+        if (result != 1 || !shape) {
+            // fall back: 用 SDK 兜底 API 把对象放进 ShapeConter 再取 shape
+            void* fbSc = nullptr;
+            m_vSDK.vSDK_CreateShapeConter(fbSc);
+            m_vSDK.vSDK_Layer_GetLayerObjectToShapeConter(BOARD_PTR, 1, objId, layerId, objId, 0, fbSc);
+            int fbCount = 0;
+            m_vSDK.vSDK_ShapeConter_GetShapeCount(fbSc, fbCount);
+            if (fbCount > 0) {
+                void* fbShape = nullptr;
+                m_vSDK.vSDK_ShapeConter_GetShapeByIndex(fbSc, 0, fbShape);
+                if (fbShape) shape = fbShape;
+            }
+            m_vSDK.vSDK_Delete_ShapeConter(fbSc);
+            if (!shape) {
+                qDebug() << "Feat: extractLines: object" << objId << "get shape failed";
+                continue;
+            }
+        }
+
+        char* shapeTypeStr = nullptr;
+        m_vSDK.vSDK_Shape_GetShapeType(shape, shapeTypeStr);
+
+        double minX = 0.0, minY = 0.0, maxX = 0.0, maxY = 0.0;
+        m_vSDK.vSDK_Shape_GetShapeBox(shape, minX, minY, maxX, maxY);
+
+        LineInfo info;
+        info.objectId = objId;
+        info.netId = netId;
+        info.centerX = (minX + maxX) / 2.0;
+        info.centerY = (minY + maxY) / 2.0;
+
+        // 用 ShapeConter 收纳对象外扩 0.1mm 后的几何(后续 GetIntersection / GetDistance 使用)
+        void* sc = nullptr;
+        m_vSDK.vSDK_CreateShapeConter(sc);
+        if (!sc) {
+            m_vSDK.vSDK_Shape_DestroyShape(shape);
+            qDebug() << "Feat: extractLines: object" << objId << "create ShapeConter failed";
+            continue;
+        }
+
+        const double EXPAND = 0.1;                  // 外扩 0.1mm(单侧)
+        const double EXPAND_DOUBLE = 2.0 * EXPAND;  // 直径/宽度双倍
+        bool usedExpandedShape = false;
+
+        if (shapeTypeStr && strcmp(shapeTypeStr, "Line") == 0) {
+            double startX = 0.0, startY = 0.0, endX = 0.0, endY = 0.0;
+            double lineLength = 0.0, lineWidth = 0.0;
+            bool isRectangle = false, posNeg = true, filled = true;
+            result = m_vSDK.vSDK_Shape_GetShapeDataByLine(shape, startX, startY, endX, endY, lineLength, lineWidth, isRectangle, posNeg, filled);
+            if (result == 1) {
+                // 外扩: 宽度两侧各加 0.1mm(总宽度 +0.2mm)，起点/终点/角度不变
+                // dWidthLineToPloygon 内部按 lineWidth 生成圆角/方角端帽，与"以实际物理形状为准"一致
+                double expandedWidth = lineWidth + EXPAND_DOUBLE;
+                toolraattri::dWidthLineToPloygon(sc, objId, startX, startY, endX, endY, expandedWidth);
+                info.startX = startX; info.startY = startY;
+                info.endX = endX; info.endY = endY;
+                info.width = lineWidth;
+                usedExpandedShape = true;
+            }
+        } else if (shapeTypeStr && strcmp(shapeTypeStr, "Circle") == 0) {
+            double cx = 0.0, cy = 0.0, diameter = 0.0;
+            bool posNeg = true, filled = true;
+            result = m_vSDK.vSDK_Shape_GetShapeDataByCircle(shape, cx, cy, diameter, posNeg, filled);
+            if (result == 1) {
+                double expandedDia = diameter + EXPAND_DOUBLE;
+                m_vSDK.vSDK_ShapeConter_AddRound(sc, objId, cx, cy, expandedDia);
+                info.startX = cx; info.startY = cy;
+                info.width = diameter;
+                usedExpandedShape = true;
+            }
+        } else if (shapeTypeStr && strcmp(shapeTypeStr, "Rectangle") == 0) {
+            double cx = 0.0, cy = 0.0, length = 0.0, width = 0.0;
+            bool posNeg = true, filled = true;
+            result = m_vSDK.vSDK_Shape_GetShapeDataByRectangle(shape, cx, cy, length, width, posNeg, filled);
+            if (result == 1) {
+                double expandedLength = length + EXPAND_DOUBLE;
+                double expandedWidth = width + EXPAND_DOUBLE;
+                m_vSDK.vSDK_ShapeConter_AddRectangle(sc, objId, cx, cy, expandedLength, expandedWidth);
+                info.startX = cx; info.startY = cy;
+                info.width = width;
+                usedExpandedShape = true;
+            }
+        }
+
+        if (!usedExpandedShape) {
+            // 其他类型(Arc/Polygon/ContinuousLine/Triangle/Cross 等): 无简洁等距外扩接口,
+            // 直用 SDK 兜底 API 把层对象原样写入 ShapeConter(近似处理)
+            m_vSDK.vSDK_Layer_GetLayerObjectToShapeConter(BOARD_PTR, 1, objId, layerId, objId, 0, sc);
+        }
+
+        m_vSDK.vSDK_Shape_DestroyShape(shape);
+
+        // bbox 同步外扩 0.1mm(每侧), 保证后续 net/对象级 bbox 预筛与外扩后几何一致
+        info.minX = minX - EXPAND;
+        info.minY = minY - EXPAND;
+        info.maxX = maxX + EXPAND;
+        info.maxY = maxY + EXPAND;
+
+        int scShapeCount = 0;
+        m_vSDK.vSDK_ShapeConter_GetShapeCount(sc, scShapeCount);
+        if (scShapeCount <= 0) {
+            qDebug() << "Feat: extractLines: object" << objId
+                     << "shapeType=" << (shapeTypeStr ? shapeTypeStr : "?")
+                     << "convert to ShapeConter failed, count=" << scShapeCount;
+            m_vSDK.vSDK_Delete_ShapeConter(sc);
+            continue;
+        }
+
+        info.shapeCounter = sc;
+        lines.push_back(info);
+
+        // 进度日志: 每抽取 1000 条对象输出一次(避免 9410 条日志刷屏)
+        if (lines.size() % 1000 == 0) {
+            qDebug() << "Feat: extractLines: progress extracted=" << lines.size()
+                     << "/ obj" << objId
+                     << "type=" << (shapeTypeStr ? shapeTypeStr : "?")
+                     << "netId=" << netId
+                     << "center=(" << info.centerX << "," << info.centerY << ")";
+        }
     }
 
-    qDebug() << "Feat: detectCollisions collisionCount=" << results.size() << "totalTouch=" << touchNum;
-
-    m_vSDK.vSDK_Delete_ShapeConter(sc1);
-    m_vSDK.vSDK_Delete_ShapeConter(sc2);
-    m_vSDK.vSDK_Delete_CALC_OBJTOOBJ_DIS_List(touchList);
-
+    qDebug() << "Feat: extractLines: total objects extracted=" << lines.size();
     return true;
 }
 
-/**
- * @brief 计算 ShapeCounter 总面积
- * @param[in] shapeCounter 形状计数器句柄
- * @return 所有 shape 面积之和；若句柄为空返回 0.0
- * @details 遍历 ShapeCounter 中每个 shape：
- *          1. 通过 vSDK_ShapeConter_GetShapeByIndex 获取 shape。
- *          2. 调用 vSDK_Shape_GetShapeArea 读取面积并累加。
- *          3. 调用 vSDK_Shape_DestroyShape 销毁临时 shape。
- */
-double logic::calcShapeCounterArea(void* shapeCounter)
+bool logic::detectViolations(const std::vector<LineInfo>& lines, std::vector<CollisionResult>& results)
 {
-    if (!shapeCounter) return 0.0;
-    int count = 0;
-    m_vSDK.vSDK_ShapeConter_GetShapeCount(shapeCounter, count);
-    double total = 0.0;
-    for (int i = 0; i < count; ++i) {
-        void* shape = nullptr;
-        m_vSDK.vSDK_ShapeConter_GetShapeByIndex(shapeCounter, i, shape);
-        if (shape) {
-            double area = 0.0;
-            m_vSDK.vSDK_Shape_GetShapeArea(shape, area);
-            total += area;
-            m_vSDK.vSDK_Shape_DestroyShape(shape);
+    if (lines.empty()) {
+        qDebug() << "Feat: detectViolations: no lines to check";
+        return true;
+    }
+
+    // 按 netId 分组(跳过 netId<=0 的对象: 无网络归属，不参与跨网络违规检测)
+    // 同时为每个网络维护整体包围盒(用于 net 级 bbox 预筛,避免组间组合爆炸)
+    std::map<int, std::vector<int>> netGroups;
+    std::map<int, std::tuple<double,double,double,double>> netBBox;  // minX,minY,maxX,maxY
+    int skippedNoNet = 0;
+    for (size_t i = 0; i < lines.size(); ++i) {
+        if (lines[i].netId <= 0) {
+            ++skippedNoNet;
+            continue;
+        }
+        int nid = lines[i].netId;
+        netGroups[nid].push_back(static_cast<int>(i));
+        // 累积网络整体 bbox
+        auto it = netBBox.find(nid);
+        if (it == netBBox.end()) {
+            netBBox[nid] = std::make_tuple(lines[i].minX, lines[i].minY,
+                                          lines[i].maxX, lines[i].maxY);
+        } else {
+            auto& bb = it->second;
+            std::get<0>(bb) = qMin(std::get<0>(bb), lines[i].minX);
+            std::get<1>(bb) = qMin(std::get<1>(bb), lines[i].minY);
+            std::get<2>(bb) = qMax(std::get<2>(bb), lines[i].maxX);
+            std::get<3>(bb) = qMax(std::get<3>(bb), lines[i].maxY);
         }
     }
-    return total;
-}
 
-/**
- * @brief 清空结果向量并释放 ShapeCounter 资源
- * @param[in,out] results 碰撞结果向量
- * @details 对每个 CollisionResult：
- *          1. 若 intersectShapeCounter 非空，调用 clearShapeCounterShapes 销毁内部 shape。
- *          2. 调用 vSDK_Delete_ShapeConter 释放 ShapeCounter 本身。
- *          3. 将指针置空。
- *          最后清空 results 向量。
- */
-void logic::clearResults(std::vector<CollisionResult>& results)
-{
-    for (auto& res : results) {
-        if (res.intersectShapeCounter) {
-            clearShapeCounterShapes(res.intersectShapeCounter);
-            m_vSDK.vSDK_Delete_ShapeConter(res.intersectShapeCounter);
-            res.intersectShapeCounter = nullptr;
+    qDebug() << "Feat: detectViolations: skipped(no netId)=" << skippedNoNet
+             << "net group count=" << netGroups.size();
+
+    // 构建唯一 netId 列表
+    std::vector<int> netIds;
+    for (const auto& pair : netGroups) {
+        netIds.push_back(pair.first);
+    }
+
+    const double THRESHOLD = 0.1;  // 间距阈值 0.1mm
+    static thread_local double g_minSeenDistance = 1e18;  // 诊断: 进入 SDK 后见到的最小间距
+
+    // Note: processedPairs 去重表冗余且费内存——按 netId 分组后,同一对象只属于
+    // 唯一 net 组,(idxA,idxB) 不会在不同 netPair 下重复出现,无需去重。
+    int violationIndex = 1;
+    int objPairCount = 0;     // 对象级配对计数(用于精确进度日志)
+    int bboxSkipCount = 0;    // 被 bbox 预筛跳过的对数(性能指标)
+
+    // 遍历每对不同网络的组
+    int netPairCount = 0;
+    for (size_t a = 0; a < netIds.size(); ++a) {
+        for (size_t b = a + 1; b < netIds.size(); ++b) {
+            int netA = netIds[a];
+            int netB = netIds[b];
+
+            // 进度日志: 每 1000 个 net pair 输出一次(稀疏化)
+            if (++netPairCount % 1000 == 0) {
+                qDebug() << "Feat: detectViolations: progress netPair=" << netPairCount
+                         << "/" << (netIds.size() * (netIds.size() - 1) / 2)
+                         << "curA=" << netA << "curB=" << netB
+                         << "objPairs=" << objPairCount
+                         << "bboxSkips=" << bboxSkipCount
+                         << "violations=" << results.size();
+            }
+
+            const std::vector<int>& groupA = netGroups[netA];
+            const std::vector<int>& groupB = netGroups[netB];
+
+            // net 级 bbox 预筛: 两网络整体 bbox 间隙 > THRESHOLD => 整组跳过(O(1))
+            const auto& bbA = netBBox[netA];
+            const auto& bbB = netBBox[netB];
+            double ngapX = (std::get<0>(bbA) > std::get<2>(bbB)) ? (std::get<0>(bbA) - std::get<2>(bbB))
+                         : (std::get<0>(bbB) > std::get<2>(bbA)) ? (std::get<0>(bbB) - std::get<2>(bbA)) : 0.0;
+            double ngapY = (std::get<1>(bbA) > std::get<3>(bbB)) ? (std::get<1>(bbA) - std::get<3>(bbB))
+                         : (std::get<1>(bbB) > std::get<3>(bbA)) ? (std::get<1>(bbB) - std::get<3>(bbA)) : 0.0;
+            double netGap = (ngapX > ngapY) ? ngapX : ngapY;
+            if (netGap > THRESHOLD) {
+                // 整组无可能违规,跳过所有对象对(不增加 objPairCount)
+                continue;
+            }
+
+            // 为每对创建 ShapeConter 并检测
+            for (int idxA : groupA) {
+                const LineInfo& la = lines[idxA];
+                for (int idxB : groupB) {
+                    int id1 = la.objectId;
+                    int id2 = lines[idxB].objectId;
+
+                    // 进度日志: 每 30000 对对象配对输出一次(稀疏化,避免百万级刷屏)
+                    if (++objPairCount % 30000 == 0) {
+                        qDebug() << "Feat: detectViolations: progress objPair=" << objPairCount
+                                 << "netPair=" << netPairCount
+                                 << "(" << netA << "," << netB << ")"
+                                 << "obj1=" << id1 << "obj2=" << id2
+                                 << "violations=" << results.size();
+                    }
+
+                    // bbox 预筛: 两对象包围盒最小间隙 > THRESHOLD => 必定无违规,直接跳过 SDK 调用
+                    const LineInfo& lb = lines[idxB];
+                    double gapX = (la.minX > lb.maxX) ? (la.minX - lb.maxX)
+                                : (lb.minX > la.maxX) ? (lb.minX - la.maxX) : 0.0;
+                    double gapY = (la.minY > lb.maxY) ? (la.minY - lb.maxY)
+                                : (lb.minY > la.maxY) ? (lb.minY - la.maxY) : 0.0;
+                    double bboxGap = (gapX > gapY) ? gapX : gapY;
+                    if (bboxGap > THRESHOLD) {
+                        ++bboxSkipCount;  // 远距离对象,跳过昂贵的 SDK 几何计算
+                        continue;
+                    }
+
+                    // 获取两个外扩 shape 的 ShapeCounter
+                    void* scA = la.shapeCounter;
+                    void* scB = lb.shapeCounter;
+
+                    if (!scA || !scB) continue;
+
+                    // 1. 检测相交（短路）
+                    void* scIntersect = nullptr;
+                    m_vSDK.vSDK_CreateShapeConter(scIntersect);
+                    m_vSDK.vSDK_ShapeConter_GetIntersection(scA, scB, scIntersect);
+
+                    int intersectShapeCount = 0;
+                    m_vSDK.vSDK_ShapeConter_GetShapeCount(scIntersect, intersectShapeCount);
+                    bool isIntersecting = (intersectShapeCount > 0);
+
+                    // 2. 计算最小距离
+                    void* distList = nullptr;
+                    int distNum = 0;
+                    m_vSDK.vSDK_Create_CALC_OBJTOOBJ_DIS_List(distList);
+                    m_vSDK.vSDK_ShapeConter_GetDistance(scA, scB, 0.0, 1e10, distList, distNum);
+
+                    double minDistance = -1.0;
+                    if (distNum > 0) {
+                        int aobj = 0, bobj = 0;
+                        double ax = 0.0, ay = 0.0, bx = 0.0, by = 0.0, dis = 0.0;
+                        m_vSDK.vSDK_CALC_OBJTOOBJ_DIS_List_GetValueByIndex(distList, 0, aobj, ax, ay, bobj, bx, by, dis);
+                        minDistance = dis;
+                    }
+                    m_vSDK.vSDK_Delete_CALC_OBJTOOBJ_DIS_List(distList);
+
+                    // 清理相交结果
+                    if (scIntersect) {
+                        int ic = 0;
+                        m_vSDK.vSDK_ShapeConter_GetShapeCount(scIntersect, ic);
+                        for (int k = 0; k < ic; ++k) {
+                            void* s = nullptr;
+                            m_vSDK.vSDK_ShapeConter_GetShapeByIndex(scIntersect, k, s);
+                            if (s) m_vSDK.vSDK_Shape_DestroyShape(s);
+                        }
+                        m_vSDK.vSDK_Delete_ShapeConter(scIntersect);
+                    }
+
+                    // 判定违规：相交 或 最小距离 < 阈值
+                    bool isViolation = false;
+                    int vType = 0;
+
+                    if (isIntersecting) {
+                        isViolation = true;
+                        vType = 1;  // 短路
+                    } else if (minDistance >= 0 && minDistance < THRESHOLD) {
+                        isViolation = true;
+                        vType = 2;  // 间距违规
+                    }
+
+                    // 跟踪整板最小跨网间距(用于末尾汇总,诊断 0 违规是否真实)
+                    if (minDistance >= 0 && minDistance < g_minSeenDistance) {
+                        g_minSeenDistance = minDistance;
+                    }
+
+                    if (!isViolation) continue;
+
+                    CollisionResult res;
+                    res.index = violationIndex++;
+                    res.layerName = m_layerName;
+                    res.objectId1 = id1;
+                    res.position1 = QString("(%1,%2)").arg(lines[idxA].centerX, 0, 'f', 6).arg(lines[idxA].centerY, 0, 'f', 6);
+                    res.centerX1 = lines[idxA].centerX;
+                    res.centerY1 = lines[idxA].centerY;
+                    res.objectId2 = id2;
+                    res.position2 = QString("(%1,%2)").arg(lines[idxB].centerX, 0, 'f', 6).arg(lines[idxB].centerY, 0, 'f', 6);
+                    res.centerX2 = lines[idxB].centerX;
+                    res.centerY2 = lines[idxB].centerY;
+                    res.distance = minDistance;
+                    res.violationType = vType;
+
+                    results.push_back(res);
+
+                    qDebug() << "Feat: Violation" << res.index
+                             << "type=" << (vType == 1 ? "SHORT" : "DIST")
+                             << "obj1=" << id1 << "pos1=" << res.position1
+                             << "obj2=" << id2 << "pos2=" << res.position2
+                             << "dist=" << minDistance;
+                }
+            }
         }
     }
-    results.clear();
+
+    qDebug() << "Feat: detectViolations: total obj pairs=" << objPairCount
+             << "total violations=" << results.size()
+             << "min cross-net dist=" << (g_minSeenDistance >= 1e17 ? -1.0 : g_minSeenDistance);
+    return true;
 }
 
-/**
- * @brief 清空 ShapeCounter 内所有 shape
- * @param[in] shapeCounter 形状计数器句柄
- * @details 遍历 ShapeCounter，对每个 shape 调用 vSDK_Shape_DestroyShape。
- *          本方法不释放 ShapeCounter 本身，仅销毁其包含的 shape。
- * @note 若 shapeCounter 为空则直接返回。
- */
-void logic::clearShapeCounterShapes(void* shapeCounter)
+void logic::clearShapeResources(std::vector<LineInfo>& lines)
 {
-    if (!shapeCounter) return;
-    int count = 0;
-    m_vSDK.vSDK_ShapeConter_GetShapeCount(shapeCounter, count);
-    for (int i = 0; i < count; ++i) {
-        void* shape = nullptr;
-        m_vSDK.vSDK_ShapeConter_GetShapeByIndex(shapeCounter, i, shape);
-        if (shape)
-            m_vSDK.vSDK_Shape_DestroyShape(shape);
+    for (auto& info : lines) {
+        if (info.shapeCounter) {
+            int count = 0;
+            m_vSDK.vSDK_ShapeConter_GetShapeCount(info.shapeCounter, count);
+            for (int i = 0; i < count; ++i) {
+                void* s = nullptr;
+                m_vSDK.vSDK_ShapeConter_GetShapeByIndex(info.shapeCounter, i, s);
+                if (s) m_vSDK.vSDK_Shape_DestroyShape(s);
+            }
+            m_vSDK.vSDK_Delete_ShapeConter(info.shapeCounter);
+            info.shapeCounter = nullptr;
+        }
     }
+}
+
+void logic::clearResults()
+{
+    // 不需要额外清理，LineInfo 的 shapeCounter 已在 clearShapeResources 中释放
+    m_results.clear();
 }

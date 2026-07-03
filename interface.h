@@ -162,7 +162,7 @@ private slots:
 
 private:
     Ui::Interface* ui;                  /**< @brief UI 设计器生成的界面指针 */
-    class logic logic;                  /**< @brief 业务逻辑处理对象 */
+    logic* m_logic;                  /**< @brief 业务逻辑处理对象 */
 
     QPoint MoveP;                       /**< @brief 鼠标按下时记录的全局位置偏移量，用于拖动窗体 */
     bool isPressedWidget = false;       /**< @brief 标记当前是否处于拖动按下状态 */
