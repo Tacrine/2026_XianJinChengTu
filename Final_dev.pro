@@ -25,7 +25,7 @@ QMAKE_TARGET_COPYRIGHT = "Vayo (Shanghai) Technology Co., Ltd."
 QT       += widgets core gui
 TEMPLATE = lib
 
-DEFINES += Match_dev_LIBRARY
+DEFINES += Final_dev_LIBRARY
 
 # The following define makes your compiler emit warnings if you use
 # any feature of Qt which has been marked as deprecated (the exact warnings
@@ -39,7 +39,7 @@ DEFINES += QT_DEPRECATED_WARNINGS
 #DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000    # disables all the APIs deprecated before Qt 6.0.0
 
 SOURCES += \
-        Match_dev.cpp \
+        Final_dev.cpp \
         changestylethread.cpp \
         interface.cpp \
         logic.cpp \
@@ -47,8 +47,8 @@ SOURCES += \
         vSDK.cpp
 
 HEADERS += \
-        Match_dev.h \
-        Match_dev_global.h \
+        Final_dev.h \
+        Final_dev_global.h \
         changestylethread.h \
         drawDataStruct.h \
         interface.h \
@@ -75,7 +75,7 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 DESTDIR = $$quote(F:\VayoPro\DFX MetaLab)
 
 #修改:   dll动态库名(后期只需要修改动态库名)
-TARGET = Match_dev
+TARGET = Final_dev
 
 DISTFILES += \
     .gitignore

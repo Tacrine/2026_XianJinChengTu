@@ -7,33 +7,33 @@
 #include <vector>
 
 /**
- * @brief 图形信息结构体
- * @details 描述从 Gerber 层中提取的单个图形对象的几何属性，
- *          支持圆形（shapeType=1）与矩形（shapeType=2）两种基本类型。
+ * @brief 线段数据（从 TOP 层提取，仅 Line 类型）
  */
-struct GraphicInfo {
-    int objectId = -1;      /**< @brief 对象在层中的索引 ID（从 1 开始） */
-    int shapeType = 0;      /**< @brief 图形类型：1=圆形，2=矩形，0=其他 */
-    double centerX = 0.0, centerY = 0.0; /**< @brief 图形中心坐标 */
-    double diameter = 0.0;  /**< @brief 圆形直径（仅圆形有效） */
-    double length = 0.0, width = 0.0;    /**< @brief 矩形长宽（仅矩形有效） */
-    double minX = 0.0, minY = 0.0, maxX = 0.0, maxY = 0.0; /**< @brief 图形包围盒坐标 */
-    double area = 0.0;      /**< @brief 图形面积，单位与坐标系一致 */
+struct LineSeg {
+    int    objectId = -1;       ///< vSDK 层内对象索引（从1开始）
+    double startX = 0.0;        ///< 起点X
+    double startY = 0.0;        ///< 起点Y
+    double endX   = 0.0;        ///< 终点X
+    double endY   = 0.0;        ///< 终点Y
+    double lineWidth = 0.0;     ///< 线宽
+    bool   isRectangle = false; ///< 线头类型：true=矩形(平头), false=圆头
+    int    netId  = -1;         ///< 网络ID
 };
 
 /**
- * @brief 碰撞检测结果结构体
- * @details 记录两个图形对象之间的空间重叠关系，包括相交面积占比及交叠形状句柄。
+ * @brief 间距/短路违规检测结果
  */
-struct CollisionResult {
-    int index = 0;                  /**< @brief 结果序号（从 1 开始） */
-    QString layerName;              /**< @brief 发生碰撞的层名称 */
-    int objectId1 = -1;             /**< @brief 第一个图形对象的 ID */
-    QString position1;              /**< @brief 第一个图形对象的中心位置字符串，如 "(x,y)" */
-    int objectId2 = -1;             /**< @brief 第二个图形对象的 ID */
-    QString position2;              /**< @brief 第二个图形对象的中心位置字符串，如 "(x,y)" */
-    double coverage = 0.0;          /**< @brief 相交面积占并集面积的百分比 */
-    void* intersectShapeCounter = nullptr; /**< @brief 交叠形状的 ShapeCounter 句柄，供后续写入 CustomLayer */
+struct ViolationResult {
+    int    index      = 0;              ///< 序号
+    int    objectId1  = -1;             ///< 对象1
+    int    netId1     = -1;             ///< 网络1
+    int    objectId2  = -1;             ///< 对象2
+    int    netId2     = -1;             ///< 网络2
+    double minDist    = 0.0;            ///< 最小距离（mm，短路=0）
+    double centerX    = 0.0;            ///< 两图形中心中点X（跳转用）
+    double centerY    = 0.0;            ///< 两图形中心中点Y（跳转用）
+    bool   isShort    = false;          ///< true=短路/相交
+    void*  intersectShapeCounter = nullptr; ///< 相交区域 ShapeCounter
 };
 
 /**

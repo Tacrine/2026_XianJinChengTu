@@ -1,7 +1,7 @@
 #ifndef EMPTYEXAMPLE_H
 #define EMPTYEXAMPLE_H
 
-#include "Match_dev_global.h"
+#include "Final_dev_global.h"
 #include <QWidget>
 
 extern "C" EMPTYEXAMPLE_EXPORT void vSDK_Developer(QString dllpath, QWidget* parent, void* pointer);

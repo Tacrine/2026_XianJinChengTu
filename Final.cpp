@@ -2,7 +2,7 @@
 #include <QDir>
 #include <QApplication>
 #include <QWidget>
-#include "Match_dev.h"
+#include "Final_dev.h"
 #include "logic.h"
 
 #if defined Q_OS_WIN32   //for win

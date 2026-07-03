@@ -42,6 +42,7 @@ Interface::Interface(QWidget* parent, QString dllPath)
 
     connect(ui->Close, &QToolButton::clicked, this, &Interface::CloseButton);
     connect(ui->Run, &QPushButton::clicked, this, &Interface::OnRunButtonClicked);
+    connect(ui->tableView, &QTableView::clicked, this, &Interface::OnTableViewClicked);
 
     updateRunButtonStyle();
 
