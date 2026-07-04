@@ -29,9 +29,11 @@ struct CollisionResult {
     int index = 0;
     QString layerName;
     int objectId1 = -1;
+    int netId1 = 0;
     QString position1;
     double centerX1 = 0.0, centerY1 = 0.0;
     int objectId2 = -1;
+    int netId2 = 0;
     QString position2;
     double centerX2 = 0.0, centerY2 = 0.0;
     double distance = 0.0;
@@ -70,6 +72,9 @@ private:
     QString m_layerName;
     std::vector<CollisionResult> m_results;
     QString m_lastError;
+    // 已加进层显示的外扩 ShapeConter 句柄, 需保持存活(SDK 不深拷贝 shape),
+    // 直到下一次 execute 或析构时才清理。
+    std::vector<void*> m_outlineShapeConters;
 
     bool initSDK();  // 声明缺失的方法
     int findTopLayerId();

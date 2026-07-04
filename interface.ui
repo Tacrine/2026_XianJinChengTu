@@ -11,7 +11,7 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Cross-Net Spacing Violations</string>
+   <string>Distance Detection</string>
   </property>
   <widget class="QLabel" name="TitleDecoration_W">
    <property name="geometry">
@@ -55,7 +55,7 @@
     </sizepolicy>
    </property>
    <property name="text">
-    <string>Cross-Net Spacing Violations</string>
+    <string>Distance Detection</string>
    </property>
    <property name="alignment">
     <set>Qt::AlignCenter</set>
