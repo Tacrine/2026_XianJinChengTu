@@ -67,10 +67,10 @@ public:
 
     void retranslateUi(QWidget *Interface)
     {
-        Interface->setWindowTitle(QCoreApplication::translate("Interface", "Cross-Net Spacing Violations", nullptr));
+        Interface->setWindowTitle(QCoreApplication::translate("Interface", "Distance Detection", nullptr));
         TitleDecoration_W->setText(QString());
         Close->setText(QString());
-        GoldLabel->setText(QCoreApplication::translate("Interface", "Cross-Net Spacing Violations", nullptr));
+        GoldLabel->setText(QCoreApplication::translate("Interface", "Distance Detection", nullptr));
         TotalLabel->setText(QCoreApplication::translate("Interface", "Total: 0", nullptr));
         Run->setText(QCoreApplication::translate("Interface", "Run", nullptr));
     } // retranslateUi
