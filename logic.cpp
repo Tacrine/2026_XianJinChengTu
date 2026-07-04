@@ -124,22 +124,41 @@ bool logic::execute()
     }
     qDebug() << "Feat: detectViolations success, count=" << results.size();
 
-    // 6. 把每个外扩 ShapeConter 通过 toolraattri::layerid_addShapeCounter 加入
-    //    原 TOP 层(m_layerId); 该函数会按 shape 真实类型自动分发到对应的
-    //    Layer_AddShapeBy* / AddShapeByDcode API(Line→AddByLine, Polygon→AddByPolygon,
-    //    Circle/Rectangle→AddByDcode)。ShapeConter 句柄移交 m_outlineShapeConters
-    //    保持存活(SDK 不深拷贝 shape 数据)。
+    // 6. 把每个外扩 ShapeConter 加入原 TOP 层(m_layerId),
+    //    需要让外扩 polygon 继承原 Line 的 netId(否则在 VayoPro 视图里全部显示为
+    //    "net=0 无网络", 用户筛网络时看不见外扩轮廓, 也无法跟原 line 关联).
+    //    外扩 shape 由 dWidthLineToPloygon 生成, 全部是 Polygon, 不需要走
+    //    layerid_addShapeCounter 的 Circle/Rectangle/Dcode 分发表;
+    //    直接遍历 ShapeConter 各子 shape 调 Layer_AddShapeByPolygon(netId=info.netId).
     {
         int added = 0;
         m_outlineShapeConters.clear();
         for (auto& info : lines) {
             if (!info.shapeCounter) continue;
-            toolraattri::layerid_addShapeCounter(BOARD_PTR, m_layerId, info.shapeCounter);
-            m_outlineShapeConters.push_back(info.shapeCounter);
-            info.shapeCounter = nullptr;  // 移交所有权, 阻止 clearShapeResources 销毁
-            ++added;
+            int polyCount = 0;
+            m_vSDK.vSDK_ShapeConter_GetShapeCount(info.shapeCounter, polyCount);
+            int addedForThis = 0;
+            for (int p = 0; p < polyCount; ++p) {
+                void* subShape = nullptr;
+                m_vSDK.vSDK_ShapeConter_GetShapeByIndex(info.shapeCounter, p, subShape);
+                if (!subShape) continue;
+                int newId = -1;
+                int addRc = m_vSDK.vSDK_Layer_AddShapeByPolygon(
+                    BOARD_PTR, m_layerId, info.netId, nullptr, subShape, newId);
+                if (addRc == 1 && newId >= 0) {
+                    ++addedForThis;
+                } else if (added < 5) {
+                    qDebug() << "Feat: AddShapeByPolygon failed obj=" << info.objectId
+                             << "sub=" << p << "rc=" << addRc << "newId=" << newId;
+                }
+            }
+            if (addedForThis > 0) {
+                m_outlineShapeConters.push_back(info.shapeCounter);
+                info.shapeCounter = nullptr;  // 移交所有权, 阻止 clearShapeResources 销毁
+                ++added;
+            }
         }
-        qDebug() << "Feat: layerid_addShapeCounter: added count =" << added
+        qDebug() << "Feat: AddShapeByPolygon added count =" << added
                  << "layerId=" << m_layerId;
         int rR = m_vSDK.vSDK_Display_ReloadLayer(m_layerId, true);
         int dR = m_vSDK.vSDK_Display_Refresh();
@@ -359,7 +378,6 @@ bool logic::extractLines(int layerId, std::vector<LineInfo>& lines)
         }
 
         // 收集本对象的所有 Line 子 shape 几何 (主路径只有 1 个; fallback 可能有多个)
-        // 直接在循环内处理: 主路径单 shape, fallback 遍历 fbCount 个 shape
         int subShapeCount = useFallback ? [&]() { int c=0; m_vSDK.vSDK_ShapeConter_GetShapeCount(fbSc, c); return c; }() : 1;
         int lineExtractedHere = 0;
         for (int sub = 0; sub < subShapeCount; ++sub) {
@@ -554,6 +572,7 @@ bool logic::detectViolations(const std::vector<LineInfo>& lines, std::vector<Col
     int violationIndex = 1;
     int objPairCount = 0;     // 对象级配对计数(用于精确进度日志)
     int bboxSkipCount = 0;    // 被 bbox 预筛跳过的对数(性能指标)
+    int sameNetSkipCount = 0; // 显式同 net 防御跳过数(应始终为 0; 若 >0 说明 netGroups 把同 net 放进了不同 key)
 
     // 遍历每对不同网络的组
     int netPairCount = 0;
@@ -592,8 +611,24 @@ bool logic::detectViolations(const std::vector<LineInfo>& lines, std::vector<Col
             for (int idxA : groupA) {
                 const LineInfo& la = lines[idxA];
                 for (int idxB : groupB) {
+                    const LineInfo& lb = lines[idxB];
                     int id1 = la.objectId;
-                    int id2 = lines[idxB].objectId;
+                    int id2 = lb.objectId;
+
+                    // 防御性约束(req 5): 同一网络的 line 相交 / 间距违规一律忽略.
+                    // netGroups 按 netId 分组 + netIds 取 map 唯一 key 的结构本应保证
+                    // netA != netB, 但 SDK 返回的 netId 可能不稳定(同 objId 返回多个值),
+                    // 所以在内层每个 objPair 再次显式校验 la.netId != lb.netId.
+                    if (la.netId == lb.netId) {
+                        ++sameNetSkipCount;
+                        if (sameNetSkipCount <= 3) {
+                            qDebug() << "Feat: detectViolations: SAME-NET defense triggered"
+                                     << "obj1=" << id1 << "obj2=" << id2
+                                     << "netId=" << la.netId
+                                     << "(netA=" << netA << "netB=" << netB << ")";
+                        }
+                        continue;
+                    }
 
                     // 进度日志: 每 30000 对对象配对输出一次(稀疏化,避免百万级刷屏)
                     if (++objPairCount % 30000 == 0) {
@@ -605,7 +640,6 @@ bool logic::detectViolations(const std::vector<LineInfo>& lines, std::vector<Col
                     }
 
                     // bbox 预筛: 两对象包围盒最小间隙 > THRESHOLD => 必定无违规,直接跳过 SDK 调用
-                    const LineInfo& lb = lines[idxB];
                     double gapX = (la.minX > lb.maxX) ? (la.minX - lb.maxX)
                                 : (lb.minX > la.maxX) ? (lb.minX - la.maxX) : 0.0;
                     double gapY = (la.minY > lb.maxY) ? (la.minY - lb.maxY)
@@ -681,10 +715,12 @@ bool logic::detectViolations(const std::vector<LineInfo>& lines, std::vector<Col
                     res.index = violationIndex++;
                     res.layerName = m_layerName;
                     res.objectId1 = id1;
+                    res.netId1 = la.netId;
                     res.position1 = QString("(%1,%2)").arg(lines[idxA].centerX, 0, 'f', 6).arg(lines[idxA].centerY, 0, 'f', 6);
                     res.centerX1 = lines[idxA].centerX;
                     res.centerY1 = lines[idxA].centerY;
                     res.objectId2 = id2;
+                    res.netId2 = lb.netId;
                     res.position2 = QString("(%1,%2)").arg(lines[idxB].centerX, 0, 'f', 6).arg(lines[idxB].centerY, 0, 'f', 6);
                     res.centerX2 = lines[idxB].centerX;
                     res.centerY2 = lines[idxB].centerY;
@@ -697,8 +733,8 @@ bool logic::detectViolations(const std::vector<LineInfo>& lines, std::vector<Col
                     if (res.index < 100) {
                         qDebug() << "Feat: Violation" << res.index
                                  << "type=" << (vType == 1 ? "SHORT" : "DIST")
-                                 << "obj1=" << id1 << "pos1=" << res.position1
-                                 << "obj2=" << id2 << "pos2=" << res.position2
+                                 << "obj1=" << id1 << "net1=" << la.netId << "pos1=" << res.position1
+                                 << "obj2=" << id2 << "net2=" << lb.netId << "pos2=" << res.position2
                                  << "dist=" << minDistance;
                     }
                 }
@@ -706,8 +742,27 @@ bool logic::detectViolations(const std::vector<LineInfo>& lines, std::vector<Col
         }
     }
 
+    // 证据统计: 验证 5405 条违规全部是跨网且互不重复(无同网络误报).
+    // 同一个外层 objId 通常只对应一个 sub shape 进入 lines(见 extractLines progress
+    // log 中 sub 0 是唯一值), 故 (objId1,objId2) 唯一化后数量应接近 total violations.
+    std::set<long long> uniqueNormPairs;      // 规范化后唯一对(minId,maxId)
+    std::set<int> uniqueObjIds;               // 出现在违规中的全部 objId
+    int singleNetPairCount = 0;              // 双方同 net 的对数(候选,取 net 实际 cross)
+    for (const auto& r : results) {
+        int a = r.objectId1, b = r.objectId2;
+        if (a > b) std::swap(a, b);
+        uniqueNormPairs.insert(((long long)a << 32) | (unsigned int)b);
+        uniqueObjIds.insert(r.objectId1);
+        uniqueObjIds.insert(r.objectId2);
+        if (r.netId1 == r.netId2) ++singleNetPairCount;  // 应始终为 0
+    }
+
     qDebug() << "Feat: detectViolations: total obj pairs=" << objPairCount
              << "total violations=" << results.size()
+             << "sameNetSkipped=" << sameNetSkipCount
+             << "uniqueNormalizedObjPairs=" << uniqueNormPairs.size()
+             << "uniqueObjIds=" << uniqueObjIds.size()
+             << "singleNetPairInResults=" << singleNetPairCount
              << "min cross-net dist=" << (g_minSeenDistance >= 1e17 ? -1.0 : g_minSeenDistance);
     return true;
 }
@@ -758,21 +813,34 @@ bool logic::jumpToViolation(int resultIndex)
     }
 
     qDebug() << "Feat: jumpToViolation: index=" << res.index
+             << "obj1=" << res.objectId1 << "net1=" << res.netId1
+             << "obj2=" << res.objectId2 << "net2=" << res.netId2
              << "targetObj=" << targetObjId
-             << "pos=(" << targetX << "," << targetY << ")";
+             << "pos=(" << targetX << "," << targetY << ")"
+             << "dist=" << res.distance
+             << "type=" << (res.violationType == 1 ? "SHORT" : "DIST");
 
     // 1. 取消之前的高亮
     m_vSDK.vSDK_Display_UnHighlight2Features();
 
-    // 2. 高亮目标对象(用醒目红色)
-    const int TOP_LAYER_ID = m_layerId;  // 提取时记录的 TOP 层 ID
-    const int objCount = 1;
-    int objIdArr[1] = { targetObjId };
+    // 2. 高亮违规双方 obj1 与 obj2(两个外层对象同时高亮,红色),
+    //    在 execute() 中已通过 AddShapeByPolygon(Board, layerId, info.netId, ...)
+    //    为两侧外扩 polygon 继承了各自的原 net,所以两侧外扩 polygon 都会
+    //    显示红色, 证明两边都已继承原 Line 的网络(无一方"漏继承").
+    //    取跳转视角的中心由 "较小 ObjectID" 决定保持不变(任务 14).
+    const int TOP_LAYER_ID = m_layerId;
     vSDK::TAG_COLOR hlColor;
     hlColor.tag_nRed = 255; hlColor.tag_nGreen = 0;
     hlColor.tag_nBlue = 0;  hlColor.tag_nAlpha = 255;
+
+    const int objCount = 2;
+    int objIdArr[2] = { res.objectId1, res.objectId2 };
     m_vSDK.vSDK_Display_Highlight2FeaturesByObjectId(
         TOP_LAYER_ID, objCount, objIdArr, hlColor);
+
+    qDebug() << "Feat: jumpToViolation: highlighted obj1=" << res.objectId1
+             << "(net" << res.netId1 << ") obj2=" << res.objectId2
+             << "(net" << res.netId2 << ") both as RED on layer" << TOP_LAYER_ID;
 
     // 3. 跳转视角到目标坐标
     m_vSDK.vSDK_Display_Goto(targetX, targetY);

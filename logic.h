@@ -29,9 +29,11 @@ struct CollisionResult {
     int index = 0;
     QString layerName;
     int objectId1 = -1;
+    int netId1 = 0;
     QString position1;
     double centerX1 = 0.0, centerY1 = 0.0;
     int objectId2 = -1;
+    int netId2 = 0;
     QString position2;
     double centerX2 = 0.0, centerY2 = 0.0;
     double distance = 0.0;
