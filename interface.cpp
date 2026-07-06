@@ -10,17 +10,18 @@
 #include <QDebug>
 
 /**
- * @brief 构造函数实�?
- * @details 完�以下�始化步骤：
- *          1. 调用 setupUi 构建界��?
- *          2. 设置无框窗体标志�样�背景�关闭自动删除属性�?
- *          3. 读�系统皮肤并应用对�?QSS�?
- *          4. 创建 ChangeStyleThread 并连接信�槽，�动��线程监�皮肤�更�?
- *          5. 绑定关闭按钮与�行按钮的点击事件�?
- *          6. �置 Run 按钮的样�表�?
- *          7. �始化结果表格并加载当�语言�?
- * @param[in] parent 父窗体指�?
- * @param[in] dllPath DLL 路径
+ * @brief 构造函数
+ * @param[in] parent 父窗体指针
+ * @param[in] dllPath DLL 路径，用于回调标识
+ * @details 完成以下初始化步骤：
+ *          1. 调用 setupUi 构建界面；
+ *          2. 设置无框窗体标志、样式背景属性及关闭自动删除属性；
+ *          3. 读取系统皮肤并应用对应 QSS；
+ *          4. 创建 ChangeStyleThread 并连接信号槽，启动后台线程监听皮肤变更；
+ *          5. 绑定关闭按钮、运行按钮及表格行的点击事件；
+ *          6. 创建业务逻辑对象 logic；
+ *          7. 根据当前皮肤更新 Run 按钮样式；
+ *          8. 初始化结果表格并加载当前语言。
  */
 Interface::Interface(QWidget* parent, QString dllPath)
     : QWidget(parent)
@@ -43,7 +44,6 @@ Interface::Interface(QWidget* parent, QString dllPath)
 
     connect(ui->Close, &QToolButton::clicked, this, &Interface::CloseButton);
     connect(ui->Run, &QPushButton::clicked, this, &Interface::OnRunButtonClicked);
-    // ??????????????
     connect(ui->tableView, &QTableView::clicked, this, &Interface::OnResultTableRowClicked);
 
     m_logic = new logic(this);
@@ -55,8 +55,8 @@ Interface::Interface(QWidget* parent, QString dllPath)
 }
 
 /**
- * @brief �构函数实现
- * @details 释放�?new Ui::Interface 创建�?UI 对象�?
+ * @brief 析构函数
+ * @details 释放 new Ui::Interface 创建的 UI 对象及业务逻辑对象 m_logic。
  */
 Interface::~Interface()
 {
@@ -65,10 +65,10 @@ Interface::~Interface()
 }
 
 /**
- * @brief 读�系统皮肤�置
- * @param[out] str 接收皮肤�称的字符串引用
- * @details 打开 applicationDirPath/system.ini，读�?Skin 分组�?UseSkin 键的值�?
- *          文件编�强制指定�?UTF-8�?
+ * @brief 读取系统皮肤配置
+ * @param[out] str 接收皮肤名称的字符串引用
+ * @details 读取 applicationDirPath/system.ini 中 Skin 分组下 UseSkin 的值，
+ *          设置编码为 UTF-8。
  */
 void Interface::GetSystemStyle(QString& str)
 {
@@ -80,11 +80,11 @@ void Interface::GetSystemStyle(QString& str)
 }
 
 /**
- * @brief 应用指定皮肤�?QSS 样��?
- * @param[in] str 皮肤标识字符�?
- * @details 根�皮肤�称映射到资�文件路径（Gold_SE.txt�Blue_SE.txt�Pink_SE.txt�White_SE.txt），
- *          读�文件全部内容并通过 setStyleSheet 应用到当�窗体�?
- * @note �?str �在预设列表中，函数直接返回，��任何�作�?
+ * @brief 根据皮肤名称加载并应用 QSS 样式表
+ * @param[in] str 皮肤标识字符串，如 "BlackGold"、"Deongaree"、"Pink"、"Plain"
+ * @details 根据 str 选择对应的资源文件路径（Gold_SE.txt、Blue_SE.txt、Pink_SE.txt、White_SE.txt），
+ *          读取文件内容后通过 setStyleSheet 应用到当前窗体。
+ * @note 若 str 不匹配任何已知皮肤，则直接返回不做任何操作。
  */
 void Interface::ChangeStyleSheet(QString str)
 {
@@ -106,11 +106,12 @@ void Interface::ChangeStyleSheet(QString str)
 }
 
 /**
- * @brief 语言切�处�
- * @details 读� system.ini �?Language/UseLanguage 值，�?m_strLan 比对�?
- *          若��，则通过 LanguageFilePath 构�?.qm 文件路径，创�?加载 QTranslator 并安装到 QApplication�?
- *          �功加载�更�?m_strLan�?
- * @note 若翻译文件�存在，则�进行任何�作�?
+ * @brief 响应语言变更事件，加载对应翻译文件
+ * @details 读取 system.ini 中 Language/UseLanguage 的值并与 m_strLan 比较，
+ *          若不同则通过 LanguageFilePath 获取 .qm 文件路径，
+ *          创建或复用 QTranslator 加载翻译并安装到 QApplication，
+ *          最后更新 m_strLan。
+ * @note 若语言未发生变化，则直接返回，避免重复加载。
  */
 void Interface::onLanguageChange()
 {
@@ -133,13 +134,13 @@ void Interface::onLanguageChange()
 }
 
 /**
- * @brief 构造翻译文件路�?
- * @param[in] appDirPath 应用程�目录
- * @param[in] moudleName 模��?
- * @return 翻译文件的�对路�?
- * @details 先调�?getCurrentLanguage 获�当�语言标识，�读� Language/languages.ini
- *          �?LanguageName 分组下对应语言�?flag 值，最终拼接为
- *          appDirPath/Language/moudleName_flag.qm�?
+ * @brief 构造翻译文件完整路径
+ * @param[in] appDirPath 应用程序所在目录路径
+ * @param[in] moudleName 模块名称，用于拼接 .qm 文件名
+ * @return 翻译文件的绝对路径
+ * @details 调用 getCurrentLanguage 获取当前语言，再读取 Language/languages.ini
+ *          中 LanguageName 分组下的映射值 flag，最终返回
+ *          appDirPath/Language/moudleName_flag.qm。
  */
 QString Interface::LanguageFilePath(QString appDirPath, QString moudleName)
 {
@@ -150,10 +151,10 @@ QString Interface::LanguageFilePath(QString appDirPath, QString moudleName)
 }
 
 /**
- * @brief 获�当�语言�置
- * @param[in] appDirPath 应用程�目录
- * @return 当�语言字符�?
- * @details 读� appDirPath/System.ini �?Language/UseLanguage 的值�?
+ * @brief 获取当前配置的语言名称
+ * @param[in] appDirPath 应用程序所在目录路径
+ * @return 当前使用的语言字符串
+ * @details 读取 appDirPath/System.ini 中 Language/UseLanguage 的值。
  */
 QString Interface::getCurrentLanguage(QString appDirPath)
 {
@@ -162,10 +163,10 @@ QString Interface::getCurrentLanguage(QString appDirPath)
 }
 
 /**
- * @brief 鼠标按下事件
- * @param[in] e 鼠标事件
- * @details 判断点击�置是��?TitleDecoration_W 控件几何范围内且为左键�?
- *          若满足�件，设置 isPressedWidget �?true，并计算全局�标与窗体左上角�移�?MoveP�?
+ * @brief 鼠标按下事件，实现窗体拖动
+ * @param[in] e 鼠标事件对象
+ * @details 判断鼠标位置是否在 TitleDecoration_W 区域内且为左键按下，
+ *          若是则将 isPressedWidget 置为 true，并记录全局位置与窗体左上角的偏移量 MoveP。
  */
 void Interface::mousePressEvent(QMouseEvent* e)
 {
@@ -178,10 +179,10 @@ void Interface::mousePressEvent(QMouseEvent* e)
 }
 
 /**
- * @brief 鼠标移动事件
- * @param[in] e 鼠标事件
- * @details �?isPressedWidget �?true 且为左键拖动时，根� e->globalPos() - MoveP
- *          计算新�置并调用 move() 移动窗体�?
+ * @brief 鼠标移动事件，实现窗体拖动
+ * @param[in] e 鼠标事件对象
+ * @details 在 isPressedWidget 为 true 且左键持续按下时，
+ *          根据 e->globalPos() - MoveP 计算新位置，并通过 move() 移动窗体。
  */
 void Interface::mouseMoveEvent(QMouseEvent* e)
 {
@@ -192,9 +193,9 @@ void Interface::mouseMoveEvent(QMouseEvent* e)
 }
 
 /**
- * @brief 鼠标释放事件
- * @param[in] e 鼠标事件
- * @details �?isPressedWidget �置�?false，结�拖动状��?
+ * @brief 鼠标释放事件，结束拖动状态
+ * @param[in] e 鼠标事件对象
+ * @details 将 isPressedWidget 置为 false，结束拖动状态。
  */
 void Interface::mouseReleaseEvent(QMouseEvent* e)
 {
@@ -203,10 +204,10 @@ void Interface::mouseReleaseEvent(QMouseEvent* e)
 }
 
 /**
- * @brief Qt �更事件
+ * @brief Qt 变更事件处理
  * @param[in] e 事件对象
- * @details 仅处�?QEvent::LanguageChange：调�?onLanguageChange() 加载翻译�?
- *          并调�?ui->retranslateUi(this) 刷新界�文本�?
+ * @details 仅处理 QEvent::LanguageChange：调用 onLanguageChange() 加载翻译文件，
+ *          并调用 ui->retranslateUi(this) 刷新界面文本。
  */
 void Interface::changeEvent(QEvent* e)
 {
@@ -221,10 +222,10 @@ void Interface::changeEvent(QEvent* e)
 }
 
 /**
- * @brief 关闭事件
- * @param[in] e 关闭事件
- * @details 将当�窗体的 X�Y �标写入 InterfaceLocation.ini �?
- *          emptyExampleWithUI/PosX �?PosY，供下次�动���置�?
+ * @brief 关闭事件处理
+ * @param[in] e 关闭事件对象
+ * @details 将当前窗体的 X、Y 坐标写入 InterfaceLocation.ini 中
+ *          emptyExampleWithUI/PosX 与 PosY，供下次启动时恢复位置。
  */
 void Interface::closeEvent(QCloseEvent* e)
 {
@@ -237,9 +238,10 @@ void Interface::closeEvent(QCloseEvent* e)
 }
 
 /**
- * @brief 修改当�皮肤（槽函数�?
- * @param[in] str 新皮肤��?
- * @details 直接调用 ChangeStyleSheet 应用新皮肤样��?
+ * @brief 修改当前皮肤（槽函数）
+ * @param[in] str 新皮肤标识字符串
+ * @details 更新 usedSkin 变量，调用 ChangeStyleSheet 应用新皮肤样式，
+ *          并调用 updateRunButtonStyle 同步更新 Run 按钮外观。
  */
 void Interface::ModifyCurentSkin(QString str)
 {
@@ -249,9 +251,9 @@ void Interface::ModifyCurentSkin(QString str)
 }
 
 /**
- * @brief 关闭按钮槽函�?
- * @details 先调�?RunCallbackFunction(m_strDllPath, 0) 通知宿主程�关闭状�，
- *          �调�?close() 关闭窗体�?
+ * @brief 关闭按钮槽函数
+ * @details 先调用 RunCallbackFunction(m_strDllPath, 0) 通知宿主程序关闭状态，
+ *          再调用 close() 关闭窗体。
  */
 void Interface::CloseButton()
 {
@@ -260,10 +262,10 @@ void Interface::CloseButton()
 }
 
 /**
- * @brief �行按钮槽函�?
- * @details 调用 logic.execute() 执行业务逻辑�?
- *          若返�?false，弹�?QMessageBox::critical 显示错误信��?
- *          若�功，调用 updateResultDisplay() 刷新结果表格�?
+ * @brief 运行按钮槽函数
+ * @details 调用 logic->execute() 执行业务逻辑。
+ *          若返回 false，弹出 QMessageBox::critical 显示错误信息；
+ *          若成功，调用 updateResultDisplay() 刷新结果表格。
  */
 void Interface::OnRunButtonClicked()
 {
@@ -274,20 +276,25 @@ void Interface::OnRunButtonClicked()
     updateResultDisplay();
 }
 
+/**
+ * @brief 表格行点击槽函数
+ * @param[in] index 模型索引
+ * @details 检查索引有效性，调用 logic->jumpToViolation(index.row()) 跳转到对应违规对象。
+ *          若跳转失败，输出调试信息。
+ */
 void Interface::OnResultTableRowClicked(const QModelIndex& index)
 {
     if (!index.isValid()) return;
-    // index.row() ?? m_results ???(0-based)
     if (!m_logic->jumpToViolation(index.row())) {
-        qDebug() << "Feat: jumpToViolation failed for row" << index.row();
+        qDebug() << "jumpToViolation failed for row" << index.row();
     }
 }
 
 /**
- * @brief �始化结果表�?
- * @details 创建 QStandardItemModel，设�?7 列（Index, LayerName, ObjectID_1, Position_1,
- *          ObjectID_2, Position_2, Coverage），绑定�?tableView�?
- *          �置表头拉伸�整行选择��读模�，并应用深色主�?QSS 样��?
+ * @brief 初始化结果表格
+ * @details 创建 QStandardItemModel，设置 6 列（Index, LayerName, ObjectID_1, Position_1,
+ *          ObjectID_2, Position_2），绑定到 tableView。
+ *          配置表头拉伸、整行选择、只读模式，并应用深色主题 QSS 样式。
  */
 void Interface::initResultTable()
 {
@@ -330,12 +337,11 @@ void Interface::initResultTable()
 
 /**
  * @brief 更新结果展示
- * @details �?logic.results() 获�最新碰撞检测结果：
- *          1. 更新 TotalLabel 显示总记录数�?
- *          2. �历结果，�行�列设置 QStandardItem 文本�?
- *             若��元�?item �存在则新建�?
- *          3. �?6 列（Coverage）格�化为�留两��数的百分比字符串�?
- *          4. 若旧行数大于新行数，删除多余行以��表格与结果数�一致�?
+ * @details 从 logic->results() 获取最新碰撞检测结果：
+ *          1. 更新 TotalLabel 显示总记录数；
+ *          2. 遍历结果，逐行逐列设置 QStandardItem 文本，
+ *             若单元格 item 不存在则新建；
+ *          3. 若旧行数大于新行数，删除多余行以保证表格与结果数量一致。
  */
 void Interface::updateResultDisplay()
 {
@@ -359,8 +365,8 @@ void Interface::updateResultDisplay()
             case 2: item->setText(QString::number(res.objectId1)); break;
             case 3: item->setText(res.position1); break;
             case 4: item->setText(QString::number(res.objectId2)); break;
-case 5: item->setText(res.position2); break;
-    }
+            case 5: item->setText(res.position2); break;
+            }
         }
     }
 
@@ -369,12 +375,12 @@ case 5: item->setText(res.position2); break;
 }
 
 /**
- * @brief 根�当�皮肤主题更新 Run 按钮样�
- * @details �� usedSkin 的值切�按钮背景图路径和文字颜色：
- *          - BlackGold -> GoldIcon，深棕文�?
- *          - Deongaree -> BlueIcon，白色文�?
- *          - Pink      -> PinkIcon，白色文�?
- *          - Plain     -> WhiteIcon，白色文�?
+ * @brief 根据当前皮肤主题更新 Run 按钮样式
+ * @details 依据 usedSkin 的值切换按钮背景图路径和文字颜色：
+ *          - BlackGold -> GoldIcon，深棕文字
+ *          - Deongaree -> BlueIcon，白色文字
+ *          - Pink      -> PinkIcon，白色文字
+ *          - Plain     -> WhiteIcon，白色文字
  */
 void Interface::updateRunButtonStyle()
 {

@@ -17,10 +17,19 @@
 
 int logic::s_layerObjectCount = 0;
 
+/**
+ * @brief 构造函数
+ * @param[in] parent 父窗体指针
+ */
 logic::logic(QWidget* parent) : QObject(parent)
 {
 }
 
+/**
+ * @brief 析构函数
+ * @details 释放保留的外扩 ShapeConter 句柄并清理结果集。
+ *          SDK 不深拷贝 shape，须保持存活到此处置时统一释放。
+ */
 logic::~logic()
 {
     // 释放保留的外扩 ShapeConter(SDK 不深拷贝 shape, 须保持存活到这里)
@@ -48,6 +57,19 @@ int logic::run()
     return 0;
 }
 
+/**
+ * @brief 执行完整的违规检测流程
+ * @return 成功返回 true；失败返回 false 并设置 m_lastError
+ * @details 流程：
+ *          1. 清理上次 execute 保留的外扩 ShapeConter；
+ *          2. 初始化 vSDK；
+ *          3. 关闭元件显示并切换至轮廓/对象模式；
+ *          4. 查找 TOP 层；
+ *          5. 提取 TOP 层所有线段图形；
+ *          6. 执行跨网络违规检测；
+ *          7. 将外扩 ShapeConter 加入 TOP 层显示（继承原 line 的 netId）；
+ *          8. 保存违规结果。
+ */
 bool logic::execute()
 {
     qDebug() << "Feat: === execute start ===";
@@ -176,6 +198,12 @@ bool logic::execute()
     return true;
 }
 
+/**
+ * @brief 初始化 vSDK
+ * @return 成功返回 true；失败返回 false
+ * @details 依次调用 vSDK_Init、GetCurrentJob、GetCurrentPcb、GetBoard 获取各级句柄，
+ *          并读取层名用于后续显示。
+ */
 bool logic::initSDK()
 {
     int result = m_vSDK.vSDK_Init(QApplication::applicationDirPath().toStdString().c_str());
@@ -208,6 +236,11 @@ bool logic::initSDK()
     return true;
 }
 
+/**
+ * @brief 查找 TOP 层 ID
+ * @return 找到返回层 ID；未找到返回 -1
+ * @details 遍历所有层，筛选层名含 "TOP"、层类型为 ltELECTRICAL(0)、层侧面为 lsTOP(1) 的正 SG 层。
+ */
 int logic::findTopLayerId()
 {
     int layerCount = 0;
@@ -261,9 +294,20 @@ int logic::findTopLayerId()
     return -1;
 }
 
+/**
+ * @brief 从指定层提取所有 Line 几何
+ * @param[in] layerId 目标层 ID
+ * @param[out] lines 输出的线段信息列表（含外扩 ShapeConter）
+ * @return 成功返回 true
+ * @details 对每个对象先用 GetLayerObjectObjectType 过滤非几何对象（Text/Image），
+ *          再用主路径 GetLayerObjectShapeByIndex 取 shape；若主路径失败则 fallback
+ *          GetLayerObjectToShapeConter 拆分子 shape。仅保留 "Line" 类型子 shape，
+ *          调用 GetShapeDataByLine 取几何，然后用 dWidthLineToPloygon 生成外扩 0.1mm
+ *          的 ShapeConter。参考 toolraattri 先做 SaveLayer/FreeMemoryLayer/ReLoadLayer
+ *          让 layer 进入可读取状态。
+ */
 bool logic::extractLines(int layerId, std::vector<LineInfo>& lines)
 {
-    // 参考工程 toolraattri.cpp#L160-166 layerid_getLayerid: 在读取对象前先做
     // Board_SaveLayer + FreeMemoryLayer + ReLoadLayer 三步, 让 layer 内部对象状态
     // 进入可被 GetLayerObjectShapeByIndex/GetShapeDataByLine 读取的状态.
     // 不调用这三步, 主路径 GetLayerObjectShapeByIndex 对所有 Line 对象返回 rc=2/3/6,
@@ -322,7 +366,6 @@ bool logic::extractLines(int layerId, std::vector<LineInfo>& lines)
             continue;
         }
 
-        // 参考工程(layerid_getAnyLayerGraphicObj)对 Line 处理:
         //   主路径 GetLayerObjectShapeByIndex 拿 shape -> GetShapeType 判定 ->
         //   对 "Line" 直接 GetShapeDataByLine 拿线段几何;
         //   注意: 主路径对部分对象返回 rc=2/3/6 失败, 此时 fallback:
@@ -336,7 +379,7 @@ bool logic::extractLines(int layerId, std::vector<LineInfo>& lines)
         bool useFallback = false;
         if (mainRc != 1 || !shape) {
             ++statMainFailed;
-            // 主路径失败: 先尝试用主路径返回的 shape 直接 GetShapeType(参考工程就是这么做的,
+            // 主路径失败: 先尝试用主路径返回的 shape 直接 GetShapeType
             // 不检查 mainRc 即拿线段几何); 若该 shape GetShapeDataByLine 失败再 fallback.
             bool mainShapeLineOk = false;
             if (shape) {
@@ -411,7 +454,7 @@ bool logic::extractLines(int layerId, std::vector<LineInfo>& lines)
             int lineRc = m_vSDK.vSDK_Shape_GetShapeDataByLine(curShape, startX, startY, endX, endY, lineLength, lineWidth, isRectangle, posNeg, filled);
             if (lineRc != 1) {
                 ++statLineDataFailed;
-                // 诊断: 即使 rc!=1, out 参数可能已被填充(参考工程 toolraattri.cpp#L203 不检查返回值).
+                // 诊断: 即使 rc!=1, out 参数可能已被填充
                 // 对前 3 个失败对象打印 startX/..几何, 看是否非零(假装"成功")
                 if (statLineDataFailed <= 3) {
                     qDebug() << "Feat: extractLines: object" << objId << "sub" << sub
@@ -420,12 +463,12 @@ bool logic::extractLines(int layerId, std::vector<LineInfo>& lines)
                              << "end=(" << endX << "," << endY << ")"
                              << "length=" << lineLength << "width=" << lineWidth;
                 }
-                // 参考工程行为: 即使 rc!=1 也继续用 out 参数; 但我们严格起见,
+                // 工程行为: 即使 rc!=1 也继续用 out 参数; 但我们严格起见,
                 // 若 startX/endX 均为 0, 即 SDK 没填, 才 continue. 否则按"假装成功"使用.
                 if (startX == 0.0 && startY == 0.0 && endX == 0.0 && endY == 0.0) {
                     continue;
                 }
-                // 几何非零: 假装成功, 继续后续流程(参考工程做法)
+                // 几何非零: 假装成功, 继续后续流程
             } else {
                 ++statLineSucceeded;
             }
@@ -522,12 +565,27 @@ bool logic::extractLines(int layerId, std::vector<LineInfo>& lines)
     return true;
 }
 
+/**
+ * @brief 跨网络违规检测
+ * @param[in] lines 线段信息列表（含外扩 ShapeConter）
+ * @param[out] results 输出的违规结果集
+ * @return 无输入时返回 true（空检测）；检测完成返回 true
+ * @details 算法：
+ *          1. 按 netId 分组（跳过 netId<=0 的无网络对象），维护每组整体 bbox；
+ *          2. net 级 bbox 预筛，间隙大于阈值(0.1mm)的组对直接跳过；
+ *          3. 对每对不同网络的对象对：bbox 预筛后调用
+ *             ShapeConter_GetIntersection 判定短路，GetDistance 计算最小距离；
+ *          4. 相交或最小距离 < 0.1mm 记录为违规（vType=1 短路 / 2 间距违规）；
+ *          5. 末尾统计唯一对象对数与同网络误报数（应始终为 0）用于诊断。
+ */
 bool logic::detectViolations(const std::vector<LineInfo>& lines, std::vector<CollisionResult>& results)
 {
     if (lines.empty()) {
         qDebug() << "Feat: detectViolations: no lines to check";
         return true;
     }
+
+    int violationIndex = 0;  // 违规结果序号计数器
 
     // 按 netId 分组(跳过 netId<=0 的对象: 无网络归属，不参与跨网络违规检测)
     // 同时为每个网络维护整体包围盒(用于 net 级 bbox 预筛,避免组间组合爆炸)
@@ -568,8 +626,7 @@ bool logic::detectViolations(const std::vector<LineInfo>& lines, std::vector<Col
     static thread_local double g_minSeenDistance = 1e18;  // 诊断: 进入 SDK 后见到的最小间距
 
     // Note: processedPairs 去重表冗余且费内存——按 netId 分组后,同一对象只属于
-    // 唯一 net 组,(idxA,idxB) 不会在不同 netPair 下重复出现,无需去重。
-    int violationIndex = 1;
+    // 唯一 net 组,(idxA,idxB) 不会在不同 netPair 下重复出现,无需去重。    int violationIndex = 1;
     int objPairCount = 0;     // 对象级配对计数(用于精确进度日志)
     int bboxSkipCount = 0;    // 被 bbox 预筛跳过的对数(性能指标)
     int sameNetSkipCount = 0; // 显式同 net 防御跳过数(应始终为 0; 若 >0 说明 netGroups 把同 net 放进了不同 key)
@@ -767,6 +824,10 @@ bool logic::detectViolations(const std::vector<LineInfo>& lines, std::vector<Col
     return true;
 }
 
+/**
+ * @brief 释放 lines 中残留的 ShapeConter 句柄
+ * @param[in,out] lines 线段信息列表，调用后 shapeCounter 置空
+ */
 void logic::clearShapeResources(std::vector<LineInfo>& lines)
 {
     for (auto& info : lines) {
@@ -786,10 +847,16 @@ void logic::clearShapeResources(std::vector<LineInfo>& lines)
 
 void logic::clearResults()
 {
-    // 不需要额外清理，LineInfo 的 shapeCounter 已在 clearShapeResources 中释放
     m_results.clear();
 }
 
+/**
+ * @brief 跳转视角到指定违规结果
+ * @param[in] resultIndex m_results 中的下标（0-based）
+ * @return 成功返回 true；越界返回 false
+ * @details 取 ObjectID 较小者的中心坐标作为跳转目标，红色高亮违规双方对象，
+ *          调用 Goto 跳转视角并刷新显示。
+ */
 bool logic::jumpToViolation(int resultIndex)
 {
     if (resultIndex < 0 || resultIndex >= static_cast<int>(m_results.size())) {
